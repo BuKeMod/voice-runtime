@@ -11,6 +11,8 @@ Rust is approved as the primary implementation language. See [BENCHMARK.md](BENC
 - Feed the existing 16 kHz speech fixture in paced 100 ms blocks. Record first meaningful text, queue lag, finalization time, and transcript. Report whether the runner kept pace on this fixture.
 - Record completed job outcomes and explicit blockers. The Go comparison remains historical. Phase 1 requires separate approval.
 
+Phase 0.1 is complete. All four GitHub-hosted targets passed build, package, functional and pacing checks on the existing fixture. [CI matrix and platform evidence](BENCHMARK.md#github-actions-matrix)
+
 ## Proposed work after Phase 1 approval
 
 1. Validate a Rust integration for tinyasr using its typed model, file and session APIs. Verify fixture parity and measure the effect of removing the C host seam for STT. For Capy, keep one CPU ONNX Runtime integration and a small boundary for its model inputs, state, and audio chunks. Retain the pinned models and their notices.

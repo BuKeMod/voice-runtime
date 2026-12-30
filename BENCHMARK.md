@@ -61,14 +61,27 @@ The Cloud workspace provided one virtual Linux host. It did not supply native Wi
 
 ## Phase 0.1 Rust validation
 
-| Target | Native evidence | GitHub Actions |
-| --- | --- | --- |
-| Linux x86-64 | Cloud build, packaged dependency inspection, model loads, file STT, paced STT and TTS completed. Paced STT exceeded one block of delivery lag. | Awaiting repository destination |
-| Linux ARM64 | Native runner and CPU release archive configured in the workflow. Native execution remains pending. | Awaiting repository destination |
-| macOS ARM64 | Native runner and CPU release archive configured in the workflow. Native execution and dylib resolution remain pending. | Awaiting repository destination |
-| Windows x86-64 | MSVC build, UTF-16 file paths and app-local DLL/CRT packaging are configured. Static inspection of the pinned ONNX Runtime DLL confirmed imports including `MSVCP140.dll`, `MSVCP140_1.dll`, `VCRUNTIME140.dll` and `VCRUNTIME140_1.dll`. Native execution remains pending. | Awaiting repository destination |
+### GitHub Actions matrix
 
-The local repository has no GitHub remote. The [workflow](.github/workflows/phase-0-1.yml) is prepared and its matrix was checked locally. No GitHub Actions jobs were dispatched, and runner access for the destination is unconfirmed.
+The final attempt of run 52753635097 passed on all four targets using commit `608ae6f` and the existing workflow. Each inference job ran from the extracted distribution, verified native dependencies and both model loads, and checked file STT, TTS and paced STT. [GitHub Actions run](https://github.com/BuKeMod/voice-runtime/actions/runs/52753635097/attempts/3), [recorded job reports](results/phase-0.1-github-actions-52753635097.json)
+
+| Target | Build, package and inference | Paced STT | Distribution |
+| --- | --- | --- | --- |
+| Linux x86-64 | Passed on retry | Passed | 71,353,981 bytes unpacked, 49,249,166 bytes tar.gz |
+| Linux ARM64 | Passed | Passed | 67,341,029 bytes unpacked, 48,023,514 bytes tar.gz |
+| macOS ARM64 | Passed on retry | Passed | 80,855,781 bytes unpacked, 49,795,876 bytes tar.gz |
+| Windows x86-64 | Passed | Passed | 63,488,742 bytes unpacked, 46,528,596 bytes ZIP |
+
+| Target | First text | Peak block delivery lag | Ingestion complete after capture | Finalization after capture |
+| --- | ---: | ---: | ---: | ---: |
+| Linux x86-64 | 510.85 ms | 14.54 ms | 0.17 ms | 489.17 ms |
+| Linux ARM64 | 509.73 ms | 0.76 ms | 0.22 ms | 410.71 ms |
+| macOS ARM64 | 541.03 ms | 76.23 ms | 23.07 ms | 406.26 ms |
+| Windows x86-64 | 516.69 ms | 15.60 ms | 7.00 ms | 190.76 ms |
+
+The pacing limit is 100 ms for both block-delivery and end-of-ingestion lag. All four GitHub-hosted runners met the limit on the same 4.95-second fixture. Finalization delay is reported separately. Each job returned the expected transcript and 66,300 finite, non-silent TTS samples. The Linux jobs resolved the packaged ONNX Runtime, libstdc++ and libgcc_s. macOS inspected dylib dependencies and ran from the extracted package. Windows inspected import dependencies and ran with the bundled ONNX Runtime and app-local MSVC CRT DLLs. [Linux x86-64 job](https://github.com/BuKeMod/voice-runtime/actions/runs/52753635097/job/163291946399), [Linux ARM64 job](https://github.com/BuKeMod/voice-runtime/actions/runs/52753635097/job/163276562372), [macOS ARM64 job](https://github.com/BuKeMod/voice-runtime/actions/runs/52753635097/job/163290824133), [Windows x86-64 job](https://github.com/BuKeMod/voice-runtime/actions/runs/52753635097/job/163276562119)
+
+The initial Linux x86-64 job hit the configured 25-minute timeout during APT installation from the Ubuntu Azure package mirror. The initial macOS job received HTTP 403 fetching the pinned tinyasr tree. Both issues occurred before compilation. Each targeted retry passed without workflow or code changes. The completed ARM64 Linux and Windows jobs were retained. [Initial Linux x86-64 job](https://github.com/BuKeMod/voice-runtime/actions/runs/52753635097/job/163276562236), [initial macOS job](https://github.com/BuKeMod/voice-runtime/actions/runs/52753635097/job/163276561736)
 
 ### Linux x86-64 Cloud run
 
@@ -112,4 +125,4 @@ Three interleaved runs per release build used the same pinned models, CPUs 1–4
 | Finalization complete after capture | 2,318 ms | 1,425 ms |
 | Process CPU time | 6,481 ms | 7,611 ms |
 
-All six runs committed the expected Thai words. The change reduced median block lag by 56% and finalization after capture by 39%, with later first text and 17% more process CPU time. The updated build's peak block lag ranged from 320 to 617 ms, so all three runs exceeded the 100 ms keep-up limit. The separately extracted package also passed the paced transcript check and exceeded that limit. The historical Cloud run and the controlled comparison are reported separately because timings varied. Recognition quality beyond this fixture and native CI performance remain open. [Trial and profiling data](results/phase-0.1-paced-stt-linux-x86_64-cloud.json)
+All six runs committed the expected Thai words. The change reduced median block lag by 56% and finalization after capture by 39%, with later first text and 17% more process CPU time. The updated build's peak block lag ranged from 320 to 617 ms, so all three runs exceeded the 100 ms keep-up limit. The separately extracted package also passed the paced transcript check and exceeded that limit. The historical Cloud run and the controlled comparison are reported separately because timings varied. Recognition quality beyond this fixture remains open. See the GitHub Actions matrix above for native runner results. [Trial and profiling data](results/phase-0.1-paced-stt-linux-x86_64-cloud.json)

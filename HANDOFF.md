@@ -4,7 +4,7 @@ The workspace contains two local command-line prototypes. The Go and Rust hosts 
 
 ## Phase 0.1
 
-Rust is approved. The [GitHub Actions workflow](.github/workflows/phase-0-1.yml) builds and validates only the Rust prototype. The local repository has no configured GitHub remote, so the four CI jobs await a destination. The Linux x86-64 result is from the Cloud workspace. See [BENCHMARK.md](BENCHMARK.md) for the measured results and remaining platform checks.
+Rust is approved. Phase 0.1 validated native builds, model loads, package extraction, STT, TTS and paced STT on Linux x86-64, Linux ARM64, macOS ARM64 and Windows x86-64. The first macOS and Linux x86-64 attempts hit runner setup failures. The individual retries passed on the same commit and workflow. [CI matrix and reports](BENCHMARK.md#github-actions-matrix), [completed GitHub Actions run](https://github.com/BuKeMod/voice-runtime/actions/runs/52753635097/attempts/3)
 
 After preparation, reproduce the Rust-only validation using the native Rust 1.95.0 toolchain. Run Windows from an x64 Visual Studio Developer Command Prompt. Replace the target below with the runner's native target.
 
@@ -17,7 +17,7 @@ The validator writes the report and distribution archive under `.phase0/validati
 
 ### Paced STT
 
-The live Rust check now uses two tinyasr threads and low-CPU refreshes with final beam 4. It still exceeded the 100 ms delivery-lag limit in Cloud. The [before/after results](BENCHMARK.md#paced-stt-investigation) show the reduced backlog and the remaining causal flush and full-context work.
+The live Rust check now uses two tinyasr threads and low-CPU refreshes with final beam 4. It met the 100 ms pacing limit on all four GitHub-hosted runners. The separate Cloud test exceeded that limit. The [before/after results](BENCHMARK.md#paced-stt-investigation) show the reduced backlog and the remaining causal flush and full-context work.
 
 Run the paced STT check alone with the prepared fixture and native target. On Linux, allow the process at least two CPUs to exercise the worker configuration.
 
