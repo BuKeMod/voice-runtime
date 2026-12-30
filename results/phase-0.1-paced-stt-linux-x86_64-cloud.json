@@ -1,0 +1,787 @@
+{
+  "target": "x86_64-unknown-linux-gnu",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "environment": "Codex Cloud Linux VM, Xeon Platinum 8573C, KVM",
+  "cpu_max": "400000 100000",
+  "capture_ms": 4950,
+  "model_causal_chunk_ms": 320,
+  "tinyasr_frame_ms": 40,
+  "fixture_sha256": "95e2ea56cf5d0090694fb59cc4b205980f3992f83a215dfb7d0fc65d0d764488",
+  "before_executable_sha256": "e7df40811f42b77c204146e2d3d9d2e9bdbf2a293d419de038c34308d1edaabd",
+  "after_executable_sha256": "b6f9a6e6d40f0b6bbcdeeaf364e7993229b8c691b31fd8c3dc6246a152ab2ffd",
+  "comparison": [
+    {
+      "case": "before1",
+      "threads": 1,
+      "low_cpu": 0,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 476.797549,
+      "lag_ms": 687.790635,
+      "ingestion_lag_ms": 799.628629,
+      "tail_ms": 2317.624264,
+      "finish_ms": 1517.995635,
+      "cpu_ms": 6531.969,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 12
+    },
+    {
+      "case": "after1",
+      "threads": 2,
+      "low_cpu": 1,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 560.817449,
+      "lag_ms": 364.11521,
+      "ingestion_lag_ms": 156.719684,
+      "tail_ms": 1215.559804,
+      "finish_ms": 1058.84012,
+      "cpu_ms": 7610.9980000000005,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 8
+    },
+    {
+      "case": "after2",
+      "threads": 2,
+      "low_cpu": 1,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 557.60019,
+      "lag_ms": 320.281097,
+      "ingestion_lag_ms": 170.848315,
+      "tail_ms": 1425.286972,
+      "finish_ms": 1254.438657,
+      "cpu_ms": 6584.0459999999985,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 8
+    },
+    {
+      "case": "before2",
+      "threads": 1,
+      "low_cpu": 0,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 464.835255,
+      "lag_ms": 1129.082444,
+      "ingestion_lag_ms": 1129.878473,
+      "tail_ms": 1725.288803,
+      "finish_ms": 595.41033,
+      "cpu_ms": 5930.910000000001,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 11
+    },
+    {
+      "case": "before3",
+      "threads": 1,
+      "low_cpu": 0,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 465.286189,
+      "lag_ms": 828.727712,
+      "ingestion_lag_ms": 679.450141,
+      "tail_ms": 2317.781758,
+      "finish_ms": 1638.331617,
+      "cpu_ms": 6481.195,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 11
+    },
+    {
+      "case": "after3",
+      "threads": 2,
+      "low_cpu": 1,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 526.68854,
+      "lag_ms": 616.729993,
+      "ingestion_lag_ms": 467.246904,
+      "tail_ms": 2162.400806,
+      "finish_ms": 1695.153902,
+      "cpu_ms": 8824.789000000004,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 8
+    }
+  ],
+  "medians_ms": {
+    "before": {
+      "first_ms": 465.286189,
+      "lag_ms": 828.727712,
+      "ingestion_lag_ms": 799.628629,
+      "finish_ms": 1517.995635,
+      "tail_ms": 2317.624264,
+      "cpu_ms": 6481.195
+    },
+    "after": {
+      "first_ms": 557.60019,
+      "lag_ms": 364.11521,
+      "ingestion_lag_ms": 170.848315,
+      "finish_ms": 1254.438657,
+      "tail_ms": 1425.286972,
+      "cpu_ms": 7610.9980000000005
+    }
+  },
+  "exploratory_trials": [
+    {
+      "case": "base",
+      "threads": 1,
+      "low_cpu": 0,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 497.455962,
+      "lag_ms": 1280.620055,
+      "ingestion_lag_ms": 1141.257491,
+      "tail_ms": 2466.62155,
+      "finish_ms": 1321.66025,
+      "push_ms_sum": 5169.766371,
+      "push_ms_max": 728.590526,
+      "wake_ms_max": 1.889705,
+      "writes_ms_total": 0.114864,
+      "cpu_ms": 7668.557999999999,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 9
+    },
+    {
+      "case": "low",
+      "threads": 1,
+      "low_cpu": 1,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 554.873397,
+      "lag_ms": 682.487754,
+      "ingestion_lag_ms": 176.03765,
+      "tail_ms": 1061.975252,
+      "finish_ms": 885.904012,
+      "push_ms_sum": 3910.628718,
+      "push_ms_max": 503.843828,
+      "wake_ms_max": 2.886327,
+      "writes_ms_total": 0.102545,
+      "cpu_ms": 5671.572,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 8
+    },
+    {
+      "case": "t2",
+      "threads": 2,
+      "low_cpu": 0,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 481.781825,
+      "lag_ms": 292.788482,
+      "ingestion_lag_ms": 97.700687,
+      "tail_ms": 1271.742779,
+      "finish_ms": 1173.982736,
+      "push_ms_sum": 3965.403555,
+      "push_ms_max": 350.219752,
+      "wake_ms_max": 0.986427,
+      "writes_ms_total": 0.129875,
+      "cpu_ms": 8383.505000000001,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 11
+    },
+    {
+      "case": "t4",
+      "threads": 4,
+      "low_cpu": 0,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 479.440903,
+      "lag_ms": 595.553481,
+      "ingestion_lag_ms": 427.253406,
+      "tail_ms": 1880.047089,
+      "finish_ms": 1452.759578,
+      "push_ms_sum": 4009.815136,
+      "push_ms_max": 348.699412,
+      "wake_ms_max": 0.438812,
+      "writes_ms_total": 0.145872,
+      "cpu_ms": 13095.180999999999,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 11
+    },
+    {
+      "case": "b40",
+      "threads": 1,
+      "low_cpu": 0,
+      "samples_per_block": 640,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 399.918204,
+      "lag_ms": 1469.421854,
+      "ingestion_lag_ms": 564.083223,
+      "tail_ms": 1832.386959,
+      "finish_ms": 1267.712964,
+      "push_ms_sum": 4479.524071,
+      "push_ms_max": 809.402517,
+      "wake_ms_max": 0.807351,
+      "writes_ms_total": 0.101946,
+      "cpu_ms": 6227.395999999999,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 8
+    },
+    {
+      "case": "t2low",
+      "threads": 2,
+      "low_cpu": 1,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 633.7256,
+      "lag_ms": 480.639149,
+      "ingestion_lag_ms": 1.176359,
+      "tail_ms": 585.212523,
+      "finish_ms": 584.00156,
+      "push_ms_sum": 2922.273544,
+      "push_ms_max": 374.709786,
+      "wake_ms_max": 1.284824,
+      "writes_ms_total": 0.255133,
+      "cpu_ms": 6465.3949999999995,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 8
+    }
+  ],
+  "instrumented_session_trials": [
+    {
+      "case": "profile_base",
+      "threads": 1,
+      "low_cpu": 0,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 469.497092,
+      "lag_ms": 884.642311,
+      "ingestion_lag_ms": 633.450255,
+      "tail_ms": 2023.747047,
+      "finish_ms": 1390.282794,
+      "push_ms_sum": 4169.761634,
+      "push_ms_max": 703.828901,
+      "wake_ms_max": 1.085474,
+      "writes_ms_total": 0.094584,
+      "cpu_ms": 6206.985000000001,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 11,
+      "phases": [
+        [
+          "prof",
+          "full_split",
+          "4",
+          "55.570",
+          "12.099"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "4",
+          "5120",
+          "1120.000",
+          "67.710"
+        ],
+        [
+          "prof",
+          "full_split",
+          "4",
+          "56.471",
+          "13.128"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "4",
+          "10240",
+          "1440.000",
+          "69.686"
+        ],
+        [
+          "prof",
+          "full_split",
+          "4",
+          "75.998",
+          "16.296"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "4",
+          "15360",
+          "1760.000",
+          "92.336"
+        ],
+        [
+          "prof",
+          "full_split",
+          "4",
+          "78.081",
+          "14.284"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "4",
+          "20480",
+          "2080.000",
+          "92.405"
+        ],
+        [
+          "prof",
+          "full_split",
+          "4",
+          "85.919",
+          "15.195"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "4",
+          "25600",
+          "2400.000",
+          "101.155"
+        ],
+        [
+          "prof",
+          "full_split",
+          "4",
+          "175.035",
+          "19.488"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "4",
+          "30720",
+          "2720.000",
+          "194.710"
+        ],
+        [
+          "prof",
+          "full_split",
+          "4",
+          "157.634",
+          "30.103"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "4",
+          "37760",
+          "3160.000",
+          "187.778"
+        ],
+        [
+          "prof",
+          "full_split",
+          "4",
+          "183.057",
+          "42.996"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "4",
+          "44160",
+          "3560.000",
+          "226.090"
+        ],
+        [
+          "prof",
+          "full_split",
+          "4",
+          "147.264",
+          "40.283"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "4",
+          "51840",
+          "4040.000",
+          "190.012"
+        ],
+        [
+          "prof",
+          "full_split",
+          "4",
+          "438.961",
+          "55.279"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "4",
+          "58240",
+          "4440.000",
+          "494.626"
+        ],
+        [
+          "prof",
+          "full_split",
+          "4",
+          "233.602",
+          "52.804"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "4",
+          "74240",
+          "5440.000",
+          "286.444"
+        ],
+        [
+          "prof",
+          "finish_pending",
+          "183.967"
+        ],
+        [
+          "prof",
+          "finish_stream",
+          "669.488"
+        ],
+        [
+          "prof",
+          "full_split",
+          "4",
+          "269.470",
+          "55.084"
+        ],
+        [
+          "prof",
+          "full",
+          "true",
+          "4",
+          "79360",
+          "5760.000",
+          "324.621"
+        ],
+        [
+          "prof",
+          "close_last",
+          "210.291"
+        ],
+        [
+          "prof",
+          "stream_total",
+          "2318.932",
+          "frames",
+          "124"
+        ],
+        [
+          "prof",
+          "vad_total",
+          "19.975"
+        ]
+      ]
+    },
+    {
+      "case": "profile_low",
+      "threads": 2,
+      "low_cpu": 1,
+      "samples_per_block": 1600,
+      "beam": 4,
+      "affinity": "1-4",
+      "first_ms": 525.172972,
+      "lag_ms": 134.907787,
+      "ingestion_lag_ms": 1.134492,
+      "tail_ms": 1030.430172,
+      "finish_ms": 1029.231442,
+      "push_ms_sum": 2460.049889,
+      "push_ms_max": 207.72837,
+      "wake_ms_max": 15.392349,
+      "writes_ms_total": 0.086397,
+      "cpu_ms": 5804.1939999999995,
+      "cgroup_throttled_ms": 0.0,
+      "words": [
+        "อุปกรณ์พร้อมใช้งานแล้วครับ",
+        "อุณหภูมิปัจจุบัน",
+        "25",
+        "องศาเซลเซียส"
+      ],
+      "matches": true,
+      "partials": 8,
+      "phases": [
+        [
+          "prof",
+          "full_split",
+          "1",
+          "53.465",
+          "2.173"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "1",
+          "10240",
+          "1440.000",
+          "55.700"
+        ],
+        [
+          "prof",
+          "full_split",
+          "1",
+          "64.959",
+          "2.872"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "1",
+          "20480",
+          "2080.000",
+          "67.870"
+        ],
+        [
+          "prof",
+          "full_split",
+          "1",
+          "104.103",
+          "1.484"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "1",
+          "30720",
+          "2720.000",
+          "105.628"
+        ],
+        [
+          "prof",
+          "full_split",
+          "1",
+          "115.860",
+          "4.482"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "1",
+          "40960",
+          "3360.000",
+          "120.412"
+        ],
+        [
+          "prof",
+          "full_split",
+          "1",
+          "156.799",
+          "4.319"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "1",
+          "51200",
+          "4000.000",
+          "161.150"
+        ],
+        [
+          "prof",
+          "full_split",
+          "1",
+          "148.776",
+          "5.532"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "1",
+          "61440",
+          "4640.000",
+          "154.349"
+        ],
+        [
+          "prof",
+          "full_split",
+          "1",
+          "182.511",
+          "5.960"
+        ],
+        [
+          "prof",
+          "full",
+          "false",
+          "1",
+          "71680",
+          "5280.000",
+          "188.512"
+        ],
+        [
+          "prof",
+          "finish_pending",
+          "139.420"
+        ],
+        [
+          "prof",
+          "finish_stream",
+          "445.930"
+        ],
+        [
+          "prof",
+          "full_split",
+          "4",
+          "213.585",
+          "52.844"
+        ],
+        [
+          "prof",
+          "full",
+          "true",
+          "4",
+          "79360",
+          "5760.000",
+          "266.469"
+        ],
+        [
+          "prof",
+          "close_last",
+          "176.970"
+        ],
+        [
+          "prof",
+          "stream_total",
+          "1695.507",
+          "frames",
+          "124"
+        ],
+        [
+          "prof",
+          "vad_total",
+          "31.489"
+        ]
+      ]
+    }
+  ],
+  "relocated_package_paced_only": {
+    "load_ns": 758840639,
+    "inference_ns": 7242765308,
+    "first_output_ns": 532591882,
+    "output_sha256": "1a99094211aca6492cb6bd00249622bc020328dc93380b703665f591b6d1db68",
+    "capture_ns": 4950000000,
+    "max_block_delivery_lag_ns": 633851384,
+    "end_of_ingestion_lag_ns": 485293954,
+    "finalization_after_capture_ns": 2287796472,
+    "within_one_block_lag": false,
+    "partials_with_text": 8,
+    "committed_words": [
+      "อุปกรณ์พร้อมใช้งานแล้วครับ",
+      "อุณหภูมิปัจจุบัน",
+      "25",
+      "องศาเซลเซียส"
+    ]
+  }
+}

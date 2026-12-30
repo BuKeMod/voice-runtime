@@ -1,6 +1,6 @@
 # Phase 0 benchmark
 
-**Recommend Rust for the Voice AI Runtime, subject to native macOS and Windows validation.** On Linux, the Rust CLI was 62% smaller and used about 2 MiB less peak RAM than the Go CLI. Both produced identical transcripts and PCM in the timed workloads. Warm median inference differed by less than 4% for either model and the trial distributions overlap. Rust also has a direct, typed tinyasr API. Go can embed the same engine, but this build requires Go, Rust, cgo and a C linker.
+**Rust is approved as the primary implementation language.** The comparison below records the original Phase 0 measurements. On Linux, the Rust CLI was 62% smaller and used about 2 MiB less peak RAM than the Go CLI. Both produced identical transcripts and PCM in the timed workloads. Warm median inference differed by less than 4% for either model and the trial distributions overlap. Rust also has a direct, typed tinyasr API. Go can embed the same engine, but this build requires Go, Rust, cgo and a C linker.
 
 ## Upstream inspection
 
@@ -53,8 +53,63 @@ Both CLIs resolve the same Linux dependencies through `ldd`, including ONNX Runt
 | Linux x86-64 | Both hosts built and ran STT and TTS with the pinned native libraries. `ldd` resolved the dependencies. | Test supported distributions on a clean host and record the minimum glibc and CPU requirements. |
 | Linux ARM64 | ONNX Runtime publishes a matching CPU archive. tinyasr includes ARM SIMD kernels. The prepare/build scripts select the ARM64 Linux artifact. | Native build, runtime and numerical parity remain unverified. |
 | macOS arm64 and x86-64 | ONNX Runtime publishes both CPU archives. The setup selects the native architecture. | Build using Xcode command-line tools, check dylib install names and runtime search paths, then confirm signing and distribution behavior. No macOS shell was available in Cloud. |
-| Windows x64 | ONNX Runtime publishes a CPU x64 ZIP. tinyasr provides Windows-capable Rust sources and a C API. | Build a consistent ABI/toolchain for tinyasr and ONNX Runtime. Port the POSIX C timing/path code, use ONNX Runtime's Windows wide path API, and package the DLL and required CRT. Go adds a cgo-compatible Windows compiler and import-library compatibility to that work. The prototype scripts and RSS harness were not run on Windows. |
+| Windows x64 | ONNX Runtime publishes a CPU x64 ZIP. tinyasr provides Windows-capable Rust sources and a C API. | At the end of Phase 0, the Windows build, loader and RSS harness were unverified. See Phase 0.1 below for the current Rust validation status. |
 
 A separate Linux smoke check using the typed Rust `Models` and `Transcription` APIs returned the same four words as the benchmark. This path can remove the cgo/static-library boundary from the production STT integration. Both languages still need a CPU ONNX Runtime integration and the same Capy scheduling contract. Go's simpler host code is viable if the product already needs a Go runtime. Here, Rust reduces the build stack for the proposed STT path and has a measured size advantage. The model and ONNX Runtime dominate the total installed footprint.
 
-The Cloud workspace provided one virtual Linux host. It did not supply native Windows, macOS or ARM64 environments, or a verified microphone/speaker path for this experiment. The standard shell sandbox could not reach the configured network proxy. Approved fetches obtained the pinned assets, after which builds and inference ran locally. The results characterize this host and these fixtures. Production work waits for approval.
+The Cloud workspace provided one virtual Linux host. It did not supply native Windows, macOS or ARM64 environments, or a verified microphone/speaker path for this experiment. The standard shell sandbox could not reach the configured network proxy. Approved fetches obtained the pinned assets, after which builds and inference ran locally. The results characterize this host and these fixtures. Phase 1 requires separate approval.
+
+## Phase 0.1 Rust validation
+
+| Target | Native evidence | GitHub Actions |
+| --- | --- | --- |
+| Linux x86-64 | Cloud build, packaged dependency inspection, model loads, file STT, paced STT and TTS completed. Paced STT exceeded one block of delivery lag. | Awaiting repository destination |
+| Linux ARM64 | Native runner and CPU release archive configured in the workflow. Native execution remains pending. | Awaiting repository destination |
+| macOS ARM64 | Native runner and CPU release archive configured in the workflow. Native execution and dylib resolution remain pending. | Awaiting repository destination |
+| Windows x86-64 | MSVC build, UTF-16 file paths and app-local DLL/CRT packaging are configured. Static inspection of the pinned ONNX Runtime DLL confirmed imports including `MSVCP140.dll`, `MSVCP140_1.dll`, `VCRUNTIME140.dll` and `VCRUNTIME140_1.dll`. Native execution remains pending. | Awaiting repository destination |
+
+The local repository has no GitHub remote. The [workflow](.github/workflows/phase-0-1.yml) is prepared and its matrix was checked locally. No GitHub Actions jobs were dispatched, and runner access for the destination is unconfirmed.
+
+### Linux x86-64 Cloud run
+
+Rust 1.95.0 built the existing prototype. The validator packaged it, extracted the archive under a second path, then ran the pinned models from there. `ldd` resolved ONNX Runtime, libstdc++ and libgcc_s inside the package. The system loader and glibc libraries were supplied by Debian 13.7. File STT and TTS matched the original output hashes. The single run measured 683 ms to load STT and 355 ms to load TTS. TTS emitted 66,300 finite samples with a nonzero peak.
+
+| Distribution contents | Bytes |
+| --- | ---: |
+| Stripped executable | 1,359,408 |
+| Bundled native libraries | 25,006,696 |
+| Models and voice vector | 44,380,711 |
+| License and notice files | 512,070 |
+| **Unpacked total** | **71,258,885** |
+| **Compressed tar.gz** | **49,223,681** |
+
+The package uses the existing precomputed phoneme-ID input for TTS. The Linux size includes the CLI, CPU inference libraries, Thai/Lao STT and VAD models, Capy TTS model, voice vector, and notices. System glibc libraries are host prerequisites. The report contains per-file sizes and each library lookup. [Linux Cloud report](results/phase-0.1-linux-x86_64-cloud.json)
+
+The 4.950 s Thai fixture was released in 100 ms blocks on a monotonic schedule, using the existing live STT mode. First meaningful text arrived at 463 ms. The stream produced 11 partials with text, and the final words matched the reference. The worst block delivery lag was 1,131 ms, ingestion completed 982 ms after the final sample was due, and stream finalization completed 3,423 ms after capture end. The test classifies one block (100 ms) as the allowed lag for keeping up. This Cloud run exceeded it. Microphone and device latency were outside the test. [Paced validation code](scripts/validate-rust.py), [Linux Cloud report](results/phase-0.1-linux-x86_64-cloud.json)
+
+### Paced STT investigation
+
+The original 3.423 s after capture comprised 0.982 s of delivery and processing backlog and 2.440 s inside the path from the last push to the end of session finalization. The original run had no per-stage trace. The diagnosis below comes from scoped timings of the same release configuration and fixture on the Cloud host.
+
+| Stage | Observation |
+| --- | --- |
+| Capture scheduling and buffering | The fixture is read before inference. The bridge offers 1,600 samples every 100 ms against an absolute monotonic deadline and calls tinyasr synchronously. In the traced baseline, wakeup error when the bridge could sleep was at most 1.1 ms and buffered event writes took 0.095 ms in total. A slow call to `push` delays the next block. There is no separate capture or decoder queue in this fixture harness. |
+| Chunk sizing and API | The session takes arbitrary-sized 16 kHz mono f32 blocks, processes 40 ms frames, and retains partial frames until enough samples arrive or `finish` pads the remainder. Silero consumes 32 ms blocks. The pinned TZF7 reports a 320 ms causal model chunk. Changing the caller from 100 ms to 40 ms did not remove stalls in the scoped test. The existing `push` and `finish` calls match the upstream session contract. |
+| Ingestion compute | The profiled one-thread baseline spent 2,319 ms in causal acceptance and 2,003 ms in 11 periodic full-context passes. Most measured full-pass time was encoder work. VAD accounted for about 20 ms including the residual frame processed at finish. This work runs inline, which explains block backlog despite timely wakeups. The trace includes causal/VAD work from the residual frame. |
+| Finalization | In the profiled baseline, `finish` took 1,390 ms. It spent 184 ms on the residual frame, 669 ms on the causal flush that pads with at least one second of silence, 325 ms on the final full-context pass, and 210 ms on `close_last` and its end-of-turn inference. The final full-context pass spent 269 ms in the encoder and 55 ms in beam search. |
+| Build and Cloud CPU | tinyasr used Cargo release (optimization level 3, thin LTO), the Rust CLI and bridge used optimization level 3, and the original live session used one calling thread. The guest exposed five logical CPUs with a four-CPU quota. Tests used CPUs 1–4. The cgroup throttled-time counter did not increase during the measured trials. Cloud timings varied between runs. Host contention and physical-device performance remain unmeasured. |
+
+The bridge now gives live STT two threads and enables tinyasr's low-CPU mode. This makes periodic refreshes less frequent and uses greedy search for them. The final beam stays at 4. The upstream build and 100 ms paced input are the same. Stage timings came from an instrumented scratch copy of the pinned upstream source. The comparison uses uninstrumented release executables. [tinyasr live session](https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/src/session.rs), [tinyasr causal stream](https://github.com/dkaraush/tinyasr/blob/c2e03f26442ab2e4b9e14c3919a85eede2f86d84/src/model.rs)
+
+Three interleaved runs per release build used the same pinned models, CPUs 1–4, and 4.950 s fixture. Values are medians. CPU time includes model load and inference.
+
+| Metric | Before (1 thread, default) | After (2 threads, low CPU) |
+| --- | ---: | ---: |
+| First meaningful text | 465 ms | 558 ms |
+| Peak block delivery lag per run | 829 ms | 364 ms |
+| Ingestion complete after capture | 800 ms | 171 ms |
+| Finish call after ingestion | 1,518 ms | 1,254 ms |
+| Finalization complete after capture | 2,318 ms | 1,425 ms |
+| Process CPU time | 6,481 ms | 7,611 ms |
+
+All six runs committed the expected Thai words. The change reduced median block lag by 56% and finalization after capture by 39%, with later first text and 17% more process CPU time. The updated build's peak block lag ranged from 320 to 617 ms, so all three runs exceeded the 100 ms keep-up limit. The separately extracted package also passed the paced transcript check and exceeded that limit. The historical Cloud run and the controlled comparison are reported separately because timings varied. Recognition quality beyond this fixture and native CI performance remain open. [Trial and profiling data](results/phase-0.1-paced-stt-linux-x86_64-cloud.json)

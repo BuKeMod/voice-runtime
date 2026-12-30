@@ -1,4 +1,6 @@
+#ifndef _WIN32
 #define _POSIX_C_SOURCE 200809L
+#endif
 #include "engine.h"
 #include "onnxruntime_c_api.h"
 #include "tinyasr.h"
@@ -6,6 +8,11 @@
 #include <stdlib.h>
 #include <string.h>
 #include <time.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include <errno.h>
+#endif
 
 enum { STATE_COUNT = 9, INPUT_COUNT = 12, OUTPUT_COUNT = 10 };
 static const char *const inputs[INPUT_COUNT] = {
@@ -31,13 +38,55 @@ struct Engine {
 };
 
 static int64_t now_ns(void) {
+#ifdef _WIN32
+    LARGE_INTEGER stamp, frequency;
+    QueryPerformanceCounter(&stamp);
+    QueryPerformanceFrequency(&frequency);
+    return (int64_t)((double)stamp.QuadPart / (double)frequency.QuadPart * 1e9);
+#else
     struct timespec stamp;
     clock_gettime(CLOCK_MONOTONIC, &stamp);
     return (int64_t)stamp.tv_sec * 1000000000 + stamp.tv_nsec;
+#endif
+}
+
+static void wait_until(int64_t deadline) {
+    for (int64_t remaining = deadline - now_ns(); remaining > 0; remaining = deadline - now_ns()) {
+#ifdef _WIN32
+        Sleep((DWORD)((remaining + 999999) / 1000000));
+#else
+        struct timespec delay = {remaining / 1000000000, remaining % 1000000000};
+        if (nanosleep(&delay, NULL) != 0 && errno != EINTR) break;
+#endif
+    }
+}
+
+#ifdef _WIN32
+static wchar_t *utf8_path(const char *path) {
+    int length = MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, NULL, 0);
+    if (!length) return NULL;
+    wchar_t *wide = malloc((size_t)length * sizeof(*wide));
+    if (wide && !MultiByteToWideChar(CP_UTF8, MB_ERR_INVALID_CHARS, path, -1, wide, length)) {
+        free(wide);
+        return NULL;
+    }
+    return wide;
+}
+#endif
+
+static FILE *open_path(const char *path, int write) {
+#ifdef _WIN32
+    wchar_t *wide = utf8_path(path);
+    FILE *file = wide ? _wfopen(wide, write ? L"wb" : L"rb") : NULL;
+    free(wide);
+    return file;
+#else
+    return fopen(path, write ? "wb" : "rb");
+#endif
 }
 
 static void *read_file(const char *path, size_t element_size, size_t *count) {
-    FILE *file = fopen(path, "rb");
+    FILE *file = open_path(path, 0);
     void *data = NULL;
     if (!file) {
         perror(path);
@@ -65,7 +114,9 @@ Engine *engine_prepare(int mode, const char *input_path, const char *output_path
     if (!engine) return NULL;
     engine->mode = mode;
     engine->input = read_file(input_path, mode == ENGINE_TTS ? sizeof(int64_t) : sizeof(float), &engine->count);
-    engine->output_path = strdup(output_path);
+    size_t path_size = strlen(output_path) + 1;
+    engine->output_path = malloc(path_size);
+    if (engine->output_path) memcpy(engine->output_path, output_path, path_size);
     if (!engine->input || !engine->output_path) {
         engine_free(engine);
         return NULL;
@@ -104,7 +155,18 @@ static int load_tts(Engine *engine, const char *model_path, const char *voice_pa
     ORT(SetInterOpNumThreads(options, 1));
     ORT(SetSessionExecutionMode(options, ORT_SEQUENTIAL));
     ORT(SetSessionGraphOptimizationLevel(options, ORT_ENABLE_ALL));
+#ifdef _WIN32
+    wchar_t *wide_model_path = utf8_path(model_path);
+    if (!wide_model_path) {
+        fprintf(stderr, "Cannot convert model path to UTF-16\n");
+        goto done;
+    }
+    OrtStatus *status = ort->CreateSession(engine->env, wide_model_path, options, &engine->session);
+    free(wide_model_path);
+    if (!ort_ok(ort, status)) goto done;
+#else
     ORT(CreateSession(engine->env, model_path, options, &engine->session));
+#endif
     ORT(CreateCpuMemoryInfo(OrtArenaAllocator, OrtMemTypeDefault, &engine->memory));
     success = 1;
 done:
@@ -120,7 +182,7 @@ int engine_load(Engine *engine, const char *model_path, const char *aux_path) {
         fprintf(stderr, "tinyasr: %s\n", error);
         return 0;
     }
-    tinyasr_set_threads(engine->asr, 1);
+    tinyasr_set_threads(engine->asr, engine->mode == ENGINE_STT_STREAM ? 2 : 1);
     return 1;
 }
 
@@ -133,20 +195,38 @@ static int write_event(FILE *file, const char *event, int64_t start, int64_t *fi
 static int run_stt_stream(Engine *engine, FILE *file, int64_t *first) {
     char error[512] = {0};
     int64_t start = now_ns();
-    tinyasr_session *session = tinyasr_session_new(engine->asr, "th", NULL, 4, 0,
+    /* Use the upstream low-CPU schedule for live refreshes, with beam 4 for final text. */
+    tinyasr_session *session = tinyasr_session_new(engine->asr, "th", NULL, 4, 1,
                                                    error, sizeof(error));
     if (!session) {
         fprintf(stderr, "tinyasr: %s\n", error);
         return 0;
     }
+    const char *pace_value = getenv("VOICE_VALIDATION_PACED");
+    int paced = pace_value && strcmp(pace_value, "1") == 0;
+    int64_t capture_start = now_ns();
+    int64_t max_lag = 0;
+    int64_t chunk_completion = 0;
     const float *pcm = engine->input;
     int success = 1;
     for (size_t pos = 0; pos < engine->count && success; pos += 1600) {
         size_t count = engine->count - pos;
         if (count > 1600) count = 1600;
+        if (paced) {
+            /* A microphone can only deliver a block after its final sample. */
+            int64_t deadline = capture_start + (int64_t)(pos + count) * 62500;
+            wait_until(deadline);
+            int64_t lag = now_ns() - deadline;
+            if (lag > max_lag) max_lag = lag;
+        }
         success = write_event(file, tinyasr_session_push(session, pcm + pos, count), start, first);
     }
+    if (paced) chunk_completion = now_ns() - capture_start;
     if (success) success = write_event(file, tinyasr_session_finish(session), start, first);
+    if (paced) {
+        printf("pace,%lld,%lld,%lld\n", (long long)max_lag, (long long)chunk_completion,
+               (long long)(now_ns() - capture_start));
+    }
     tinyasr_session_free(session);
     return success;
 }
@@ -297,7 +377,7 @@ done:
 
 int engine_run(Engine *engine, int64_t *first_output_ns) {
     *first_output_ns = -1;
-    FILE *file = fopen(engine->output_path, "wb");
+    FILE *file = open_path(engine->output_path, 1);
     if (!file) {
         perror(engine->output_path);
         return 0;

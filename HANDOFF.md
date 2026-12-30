@@ -1,8 +1,31 @@
-# Phase 0 handoff
+# Voice runtime handoff
 
 The workspace contains two local command-line prototypes. The Go and Rust hosts call the same in-process C bridge, which uses tinyasr's static library for STT and the CPU build of ONNX Runtime for Capy. Both hosts accept the same files and produce the same formats. See [BENCHMARK.md](BENCHMARK.md) for the decision and [PLAN.md](PLAN.md) for the approval gate.
 
-## Reproduce
+## Phase 0.1
+
+Rust is approved. The [GitHub Actions workflow](.github/workflows/phase-0-1.yml) builds and validates only the Rust prototype. The local repository has no configured GitHub remote, so the four CI jobs await a destination. The Linux x86-64 result is from the Cloud workspace. See [BENCHMARK.md](BENCHMARK.md) for the measured results and remaining platform checks.
+
+After preparation, reproduce the Rust-only validation using the native Rust 1.95.0 toolchain. Run Windows from an x64 Visual Studio Developer Command Prompt. Replace the target below with the runner's native target.
+
+```sh
+python3 scripts/prepare.py
+python3 scripts/validate-rust.py x86_64-unknown-linux-gnu
+```
+
+The validator writes the report and distribution archive under `.phase0/validation/`. Each started CI job uploads its JSON report if one was produced. Phase 1 requires separate approval.
+
+### Paced STT
+
+The live Rust check now uses two tinyasr threads and low-CPU refreshes with final beam 4. It still exceeded the 100 ms delivery-lag limit in Cloud. The [before/after results](BENCHMARK.md#paced-stt-investigation) show the reduced backlog and the remaining causal flush and full-context work.
+
+Run the paced STT check alone with the prepared fixture and native target. On Linux, allow the process at least two CPUs to exercise the worker configuration.
+
+```sh
+python3 scripts/validate-rust.py x86_64-unknown-linux-gnu --paced-only
+```
+
+## Reproduce the original Phase 0 comparison
 
 Prerequisites are Python 3.11+, curl, tar, FFmpeg, a C compiler and archiver, Go, and Rust with its standard library and Cargo. The measurements used Go 1.25.5 and Rust 1.95.0. The setup script selects the pinned CPU runtime for Linux x64/ARM64 or macOS x64/ARM64. Linux x64 is the platform exercised here. Node.js 22.7+ is optional and used for the Thai text smoke test.
 
@@ -64,5 +87,3 @@ The dictionary-only tool measures the integration seam. Capy's full text front e
 | [Preparation](scripts/prepare.py) and [build](scripts/build.sh) | Pinned inputs, digest validation, fixture creation and offline compilation |
 | [Benchmark runner](scripts/benchmark.py) and [raw results](results/linux-x86_64.json) | Process metrics, repeated timings and output parity |
 | [Thai G2P smoke tool](scripts/thai-g2p.mjs) | Local Thai text to Capy phoneme IDs |
-
-Phase 0 ends here. Production work requires approval.

@@ -10,6 +10,7 @@ from pathlib import Path
 import shutil
 import struct
 import subprocess
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 WORK = ROOT / ".phase0"
@@ -18,6 +19,7 @@ CAPY = "4414c7c32663fb6df4f8bdc202207979560b32ef"
 HF = "0b8ad96c026b90e3d47e20fa2b3d7b0c87a68239"
 ORT = "1.23.2"
 ORT_ASSETS = {
+    ("Windows", "AMD64"): ("win-x64", "0b38df9af21834e41e73d602d90db5cb06dbd1ca618948b8f1d66d607ac9f3cd"),
     ("Linux", "x86_64"): ("linux-x64", "1fa4dcaef22f6f7d5cd81b28c2800414350c10116f5fdd46a2160082551c5f9b"),
     ("Linux", "aarch64"): ("linux-aarch64", "7c63c73560ed76b1fac6cff8204ffe34fe180e70d6582b5332ec094810241e5c"),
     ("Darwin", "arm64"): ("osx-arm64", "b4d513ab2b26f088c66891dbbc1408166708773d7cc4163de7bdca0e9bbb7856"),
@@ -68,7 +70,7 @@ def fetch(url, path, digest=None, git_blob=False):
 def ort_name():
     machine = (platform.system(), platform.machine())
     if machine not in ORT_ASSETS:
-        raise SystemExit(f"Prepare/build is supported on Linux or macOS x64/ARM64, got {machine}")
+        raise SystemExit(f"No pinned native ONNX Runtime archive for {machine}")
     return f"onnxruntime-{ORT_ASSETS[machine][0]}-{ORT}"
 
 
@@ -102,8 +104,11 @@ def main():
     for path in CAPY_TEXT:
         jobs.append((f"https://raw.githubusercontent.com/redeian/capy-nano-tts/{CAPY}/{path}",
                      WORK / "capy" / path))
-    archive = WORK / "tools" / f"{name}.tgz"
-    jobs.append((f"https://github.com/microsoft/onnxruntime/releases/download/v{ORT}/{name}.tgz",
+    jobs.append(("https://raw.githubusercontent.com/snakers4/silero-vad/"
+                 "446da2ad95fc90d67a3b12e12ea3f5410b9b3ec4/LICENSE", WORK / "silero-LICENSE"))
+    suffix = "zip" if platform.system() == "Windows" else "tgz"
+    archive = WORK / "tools" / f"{name}.{suffix}"
+    jobs.append((f"https://github.com/microsoft/onnxruntime/releases/download/v{ORT}/{archive.name}",
                  archive, ORT_ASSETS[(platform.system(), platform.machine())][1]))
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
         list(executor.map(lambda args: fetch(*args), jobs))
@@ -112,7 +117,11 @@ def main():
         with gzip.open(WORK / f"{path}.gz", "rb") as source, (WORK / path).open("wb") as target:
             shutil.copyfileobj(source, target)
 
-    subprocess.run(["tar", "-xzf", archive, "-C", WORK / "tools"], check=True)
+    if suffix == "zip":
+        with zipfile.ZipFile(archive) as release:
+            release.extractall(WORK / "tools")
+    else:
+        subprocess.run(["tar", "-xzf", archive, "-C", WORK / "tools"], check=True)
     fixtures = WORK / "fixtures"
     fixtures.mkdir(exist_ok=True)
     source = WORK / "capy" / "docs/audio/voices/voice1_device.mp3"

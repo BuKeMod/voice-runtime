@@ -1,0 +1,110 @@
+{
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "target": "x86_64-unknown-linux-gnu",
+  "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+  "build": "passed",
+  "distribution": {
+    "unpacked_bytes": 71258885,
+    "archive_bytes": 49223681,
+    "archive_type": "tar.gz",
+    "files_bytes": {
+      "lib/libgcc_s.so.1": 182856,
+      "lib/libonnxruntime.so.1.23.2": 22326072,
+      "lib/libstdc++.so.6": 2497768,
+      "models/capy_nano_tts_stream_int8_min_perrow.onnx": 992441,
+      "models/clean_male.bin": 896,
+      "models/silero_vad.onnx": 2204103,
+      "models/th-lo.tzf": 41183271,
+      "notices/capy-CC-BY-4.0.txt": 18657,
+      "notices/capy-LICENSE": 10753,
+      "notices/capy-NOTICE.md": 4280,
+      "notices/libgcc-s1-copyright": 69004,
+      "notices/libstdc++6-copyright": 69004,
+      "notices/onnxruntime-LICENSE": 1073,
+      "notices/onnxruntime-ThirdPartyNotices.txt": 326866,
+      "notices/silero-LICENSE": 1075,
+      "notices/tinyasr-LICENSE": 11358,
+      "voice-rust": 1359408
+    }
+  },
+  "runtime_dependencies": {
+    "libgcc_s.so.1": [
+      "linux-vdso.so.1",
+      "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+      "/lib64/ld-linux-x86-64.so.2"
+    ],
+    "libonnxruntime.so.1.23.2": [
+      "linux-vdso.so.1",
+      "libdl.so.2 => /lib/x86_64-linux-gnu/libdl.so.2",
+      "librt.so.1 => /lib/x86_64-linux-gnu/librt.so.1",
+      "libpthread.so.0 => /lib/x86_64-linux-gnu/libpthread.so.0",
+      "libstdc++.so.6 => distribution/lib/libstdc++.so.6",
+      "libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6",
+      "libgcc_s.so.1 => distribution/lib/libgcc_s.so.1",
+      "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+      "/lib64/ld-linux-x86-64.so.2"
+    ],
+    "libstdc++.so.6": [
+      "linux-vdso.so.1",
+      "libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6",
+      "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+      "/lib64/ld-linux-x86-64.so.2",
+      "libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1"
+    ],
+    "voice-rust": [
+      "linux-vdso.so.1",
+      "libonnxruntime.so.1 => distribution/lib/libonnxruntime.so.1",
+      "libgcc_s.so.1 => distribution/lib/libgcc_s.so.1",
+      "libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6",
+      "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+      "/lib64/ld-linux-x86-64.so.2",
+      "libdl.so.2 => /lib/x86_64-linux-gnu/libdl.so.2",
+      "librt.so.1 => /lib/x86_64-linux-gnu/librt.so.1",
+      "libpthread.so.0 => /lib/x86_64-linux-gnu/libpthread.so.0",
+      "libstdc++.so.6 => distribution/lib/libstdc++.so.6"
+    ]
+  },
+  "fixture_sha256": {
+    "speech.f32": "95e2ea56cf5d0090694fb59cc4b205980f3992f83a215dfb7d0fc65d0d764488",
+    "queue.i64": "4a146f072b815943a73579cdf50842ce27745b595c211b6fc6a58a6a6e2bfbf1"
+  },
+  "stt": {
+    "load_ns": 683001869,
+    "inference_ns": 573677809,
+    "first_output_ns": 571577605,
+    "output_sha256": "34f74b73054447f29874b938beb6c7d19d0b0af3722a0f9371d5f8fe943eb626",
+    "words": [
+      "อุปกรณ์พร้อมใช้งานแล้วครับ",
+      "อุณหภูมิปัจจุบัน",
+      "25",
+      "องศาเซลเซียส"
+    ]
+  },
+  "tts": {
+    "load_ns": 354706072,
+    "inference_ns": 56949113,
+    "first_output_ns": 36288462,
+    "output_sha256": "e16d2927426e7ac37a56d49bf7a3ca13b738b23a835fd616bcf439d5980b869c",
+    "samples": 66300,
+    "peak": 0.3592592477798462
+  },
+  "paced_stt": {
+    "load_ns": 503778758,
+    "inference_ns": 8374088722,
+    "first_output_ns": 463458121,
+    "output_sha256": "db4d4b9d5b1efe6f6a3e5e032c9a2c8ebdafc34c602b6022f43497c169e15aed",
+    "capture_ns": 4950000000,
+    "max_block_delivery_lag_ns": 1130877687,
+    "end_of_ingestion_lag_ns": 982448386,
+    "finalization_after_capture_ns": 3422855658,
+    "within_one_block_lag": false,
+    "partials_with_text": 11,
+    "committed_words": [
+      "อุปกรณ์พร้อมใช้งานแล้วครับ",
+      "อุณหภูมิปัจจุบัน",
+      "25",
+      "องศาเซลเซียส"
+    ]
+  },
+  "validation": "passed"
+}
