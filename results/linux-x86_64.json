@@ -1,0 +1,910 @@
+{
+  "host": {
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "processor": "INTEL(R) XEON(R) PLATINUM 8573C",
+    "cpu_affinity": [
+      2
+    ],
+    "cgroup_cpu_max": "400000 100000",
+    "tool_versions": {
+      "go": "go version go1.25.5 linux/amd64",
+      "rustc": "rustc 1.95.0 (59807616e 2026-04-14)",
+      "cc": "cc (Debian 14.2.0-19) 14.2.0",
+      "ffmpeg": "ffmpeg version 7.1.5-0+deb13u1 Copyright (c) 2000-2026 the FFmpeg developers"
+    }
+  },
+  "pairs": 8,
+  "repeats": 6,
+  "binaries": {
+    "go": {
+      "bytes": 3546408,
+      "dynamic_dependencies": [
+        "linux-vdso.so.1",
+        "libonnxruntime.so.1 => .phase0/tools/onnxruntime-linux-x64-1.23.2/lib/libonnxruntime.so.1",
+        "libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1",
+        "libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6",
+        "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+        "/lib64/ld-linux-x86-64.so.2",
+        "libdl.so.2 => /lib/x86_64-linux-gnu/libdl.so.2",
+        "librt.so.1 => /lib/x86_64-linux-gnu/librt.so.1",
+        "libpthread.so.0 => /lib/x86_64-linux-gnu/libpthread.so.0",
+        "libstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6"
+      ]
+    },
+    "rust": {
+      "bytes": 1358152,
+      "dynamic_dependencies": [
+        "linux-vdso.so.1",
+        "libonnxruntime.so.1 => .phase0/tools/onnxruntime-linux-x64-1.23.2/lib/libonnxruntime.so.1",
+        "libgcc_s.so.1 => /lib/x86_64-linux-gnu/libgcc_s.so.1",
+        "libm.so.6 => /lib/x86_64-linux-gnu/libm.so.6",
+        "libc.so.6 => /lib/x86_64-linux-gnu/libc.so.6",
+        "/lib64/ld-linux-x86-64.so.2",
+        "libdl.so.2 => /lib/x86_64-linux-gnu/libdl.so.2",
+        "librt.so.1 => /lib/x86_64-linux-gnu/librt.so.1",
+        "libpthread.so.0 => /lib/x86_64-linux-gnu/libpthread.so.0",
+        "libstdc++.so.6 => /lib/x86_64-linux-gnu/libstdc++.so.6"
+      ]
+    }
+  },
+  "cases": {
+    "stt": {
+      "inputs_sha256": {
+        "th-lo.tzf": "2d80ed75a6ac3e7e7bf7a584f8ec3c879e82f100e5d0a5559147623e1764a42e",
+        "silero_vad.onnx": "f6f4407b41e05e277e7f5cfd9b9ae957b1dfe763c6076a934734c0b448e09b31",
+        "speech.f32": "95e2ea56cf5d0090694fb59cc4b205980f3992f83a215dfb7d0fc65d0d764488"
+      },
+      "runs": {
+        "go": [
+          {
+            "load_ns": 351097961,
+            "infer_ns": [
+              476602899,
+              572574149,
+              483497053,
+              477743071,
+              462666936,
+              528643548
+            ],
+            "first_output_ns": [
+              476205353,
+              571276190,
+              482294990,
+              476502645,
+              462104578,
+              526907532
+            ],
+            "process_wall_ns": 3369518975,
+            "process_user_seconds": 3.259521,
+            "process_system_seconds": 0.098325,
+            "process_cpu_percent": 99.65357147157778,
+            "peak_rss_bytes": 73613312
+          },
+          {
+            "load_ns": 446521144,
+            "infer_ns": [
+              805281860,
+              513826057,
+              523715346,
+              489014717,
+              472250281,
+              476703846
+            ],
+            "first_output_ns": [
+              804969043,
+              512540376,
+              523181791,
+              486905375,
+              471225396,
+              475456558
+            ],
+            "process_wall_ns": 3744411190,
+            "process_user_seconds": 3.653184,
+            "process_system_seconds": 0.081415,
+            "process_cpu_percent": 99.7379510555303,
+            "peak_rss_bytes": 73609216
+          },
+          {
+            "load_ns": 342257160,
+            "infer_ns": [
+              488842076,
+              526596847,
+              551173034,
+              511662711,
+              507425682,
+              499840023
+            ],
+            "first_output_ns": [
+              488308200,
+              525285265,
+              550484427,
+              510810812,
+              506180282,
+              499255822
+            ],
+            "process_wall_ns": 3441635253,
+            "process_user_seconds": 3.345652,
+            "process_system_seconds": 0.08752,
+            "process_cpu_percent": 99.75409209931173,
+            "peak_rss_bytes": 73609216
+          },
+          {
+            "load_ns": 326270561,
+            "infer_ns": [
+              489611124,
+              488012196,
+              517080867,
+              558701088,
+              502218994,
+              510626468
+            ],
+            "first_output_ns": [
+              489176841,
+              487523146,
+              515096027,
+              556518638,
+              501172983,
+              508938065
+            ],
+            "process_wall_ns": 3406591847,
+            "process_user_seconds": 3.280575,
+            "process_system_seconds": 0.11592899999999999,
+            "process_cpu_percent": 99.70387274281526,
+            "peak_rss_bytes": 73547776
+          },
+          {
+            "load_ns": 360829918,
+            "infer_ns": [
+              510642987,
+              481104534,
+              457973877,
+              520007945,
+              464063078,
+              471610475
+            ],
+            "first_output_ns": [
+              510363491,
+              476666280,
+              456462552,
+              519150792,
+              463478922,
+              470003937
+            ],
+            "process_wall_ns": 3281948747,
+            "process_user_seconds": 3.187215,
+            "process_system_seconds": 0.08805099999999999,
+            "process_cpu_percent": 99.79637869098022,
+            "peak_rss_bytes": 73547776
+          },
+          {
+            "load_ns": 347570201,
+            "infer_ns": [
+              500479481,
+              529607591,
+              479963657,
+              484620151,
+              557091591,
+              590972868
+            ],
+            "first_output_ns": [
+              500230739,
+              528655868,
+              479330678,
+              482082265,
+              556472423,
+              589749950
+            ],
+            "process_wall_ns": 3505502109,
+            "process_user_seconds": 3.400036,
+            "process_system_seconds": 0.098437,
+            "process_cpu_percent": 99.79948353241741,
+            "peak_rss_bytes": 73547776
+          },
+          {
+            "load_ns": 464340803,
+            "infer_ns": [
+              686374412,
+              779483343,
+              673945942,
+              481933170,
+              526702907,
+              478805933
+            ],
+            "first_output_ns": [
+              686067301,
+              778440334,
+              672734052,
+              481438986,
+              526023204,
+              477159868
+            ],
+            "process_wall_ns": 4104116683,
+            "process_user_seconds": 3.993875,
+            "process_system_seconds": 0.094606,
+            "process_cpu_percent": 99.61902440384392,
+            "peak_rss_bytes": 73609216
+          },
+          {
+            "load_ns": 608697989,
+            "infer_ns": [
+              876039091,
+              593817404,
+              764401314,
+              685417071,
+              742563042,
+              896111063
+            ],
+            "first_output_ns": [
+              875538123,
+              593153559,
+              762314234,
+              682409737,
+              741892135,
+              894025871
+            ],
+            "process_wall_ns": 5186610143,
+            "process_user_seconds": 4.883491,
+            "process_system_seconds": 0.282773,
+            "process_cpu_percent": 99.60771790362034,
+            "peak_rss_bytes": 73547776
+          }
+        ],
+        "rust": [
+          {
+            "load_ns": 421466408,
+            "infer_ns": [
+              668346972,
+              484041121,
+              494717841,
+              615450089,
+              495390199,
+              585004614
+            ],
+            "first_output_ns": [
+              668105594,
+              483207731,
+              492742772,
+              614777422,
+              494202821,
+              584352104
+            ],
+            "process_wall_ns": 3783361241,
+            "process_user_seconds": 3.663589,
+            "process_system_seconds": 0.105526,
+            "process_cpu_percent": 99.62345015206016,
+            "peak_rss_bytes": 71077888
+          },
+          {
+            "load_ns": 337014026,
+            "infer_ns": [
+              664304611,
+              594515915,
+              508294323,
+              588050707,
+              546696821,
+              537375093
+            ],
+            "first_output_ns": [
+              664070917,
+              591215266,
+              507782372,
+              587250303,
+              544541627,
+              535442096
+            ],
+            "process_wall_ns": 3796945734,
+            "process_user_seconds": 3.67715,
+            "process_system_seconds": 0.105637,
+            "process_cpu_percent": 99.6271020185194,
+            "peak_rss_bytes": 71057408
+          },
+          {
+            "load_ns": 325272888,
+            "infer_ns": [
+              519935618,
+              502162469,
+              513186726,
+              559072090,
+              520236430,
+              600771955
+            ],
+            "first_output_ns": [
+              519641267,
+              500289638,
+              512494895,
+              558458177,
+              519599638,
+              599250176
+            ],
+            "process_wall_ns": 3555713733,
+            "process_user_seconds": 3.467261,
+            "process_system_seconds": 0.075364,
+            "process_cpu_percent": 99.63189576037784,
+            "peak_rss_bytes": 71012352
+          },
+          {
+            "load_ns": 383066613,
+            "infer_ns": [
+              529949130,
+              515663825,
+              518899020,
+              639381442,
+              508689191,
+              546537337
+            ],
+            "first_output_ns": [
+              529691632,
+              513111627,
+              517386483,
+              637991161,
+              508047779,
+              546028500
+            ],
+            "process_wall_ns": 3655912657,
+            "process_user_seconds": 3.529865,
+            "process_system_seconds": 0.11732799999999999,
+            "process_cpu_percent": 99.76149164878696,
+            "peak_rss_bytes": 70930432
+          },
+          {
+            "load_ns": 320184089,
+            "infer_ns": [
+              470957484,
+              486243722,
+              606821700,
+              614672013,
+              518748634,
+              501242797
+            ],
+            "first_output_ns": [
+              470761509,
+              485735858,
+              604600719,
+              613320433,
+              515675993,
+              499786430
+            ],
+            "process_wall_ns": 3532607636,
+            "process_user_seconds": 3.417426,
+            "process_system_seconds": 0.081815,
+            "process_cpu_percent": 99.05546725144428,
+            "peak_rss_bytes": 70856704
+          },
+          {
+            "load_ns": 343410075,
+            "infer_ns": [
+              509653632,
+              458170006,
+              475100872,
+              470384414,
+              520288355,
+              481370626
+            ],
+            "first_output_ns": [
+              509441215,
+              457002573,
+              474241040,
+              469765638,
+              519625198,
+              480847078
+            ],
+            "process_wall_ns": 3269377904,
+            "process_user_seconds": 3.159773,
+            "process_system_seconds": 0.104546,
+            "process_cpu_percent": 99.84526401815431,
+            "peak_rss_bytes": 70942720
+          },
+          {
+            "load_ns": 308691129,
+            "infer_ns": [
+              526937410,
+              510840844,
+              473493322,
+              503513870,
+              522041110,
+              692395755
+            ],
+            "first_output_ns": [
+              526746854,
+              509268193,
+              472022649,
+              502520334,
+              520833564,
+              691984800
+            ],
+            "process_wall_ns": 3550315698,
+            "process_user_seconds": 3.432357,
+            "process_system_seconds": 0.10657,
+            "process_cpu_percent": 99.67922013227118,
+            "peak_rss_bytes": 70938624
+          },
+          {
+            "load_ns": 410562489,
+            "infer_ns": [
+              705729653,
+              884460146,
+              668527267,
+              696317337,
+              701581157,
+              706205592
+            ],
+            "first_output_ns": [
+              705523598,
+              879072112,
+              667636135,
+              693994729,
+              699817234,
+              702032612
+            ],
+            "process_wall_ns": 4789506599,
+            "process_user_seconds": 4.657875,
+            "process_system_seconds": 0.11176699999999999,
+            "process_cpu_percent": 99.58524748657518,
+            "peak_rss_bytes": 71016448
+          }
+        ]
+      },
+      "output": {
+        "segments": 1,
+        "words": [
+          "อุปกรณ์พร้อมใช้งานแล้วครับ",
+          "อุณหภูมิปัจจุบัน",
+          "25",
+          "องศาเซลเซียส"
+        ],
+        "sha256": "34f74b73054447f29874b938beb6c7d19d0b0af3722a0f9371d5f8fe943eb626"
+      },
+      "summary": {
+        "go": {
+          "median_load_ms": 355.9639395,
+          "median_first_infer_ms": 505.561234,
+          "median_warm_infer_ms": 512.744384,
+          "p95_warm_infer_ms": 764.401314,
+          "median_warm_first_output_ms": 511.675594,
+          "median_process_cpu_ms": 3465.8224999999998,
+          "median_process_cpu_percent": 99.72091189917279,
+          "max_peak_rss_mib": 70.203125
+        },
+        "rust": {
+          "median_load_ms": 340.2120505,
+          "median_first_infer_ms": 528.44327,
+          "median_warm_infer_ms": 520.2623925,
+          "p95_warm_infer_ms": 701.581157,
+          "median_warm_first_output_ms": 519.612418,
+          "median_process_cpu_ms": 3594.9090000000006,
+          "median_process_cpu_percent": 99.62949888944863,
+          "max_peak_rss_mib": 67.78515625
+        }
+      }
+    },
+    "tts": {
+      "inputs_sha256": {
+        "capy_nano_tts_stream_int8_min_perrow.onnx": "4e7fd0e39d0f02c5d531dd57c99847c2da1a2354691844a0677cc30bf65490e5",
+        "clean_male.bin": "6a97c833fa9a38146935c38597c83bfbd5d872ce739bc82173d0e005bc60cdbc",
+        "queue.i64": "4a146f072b815943a73579cdf50842ce27745b595c211b6fc6a58a6a6e2bfbf1"
+      },
+      "runs": {
+        "go": [
+          {
+            "load_ns": 299296727,
+            "infer_ns": [
+              58731767,
+              90928954,
+              62942763,
+              49860547,
+              53429566,
+              57937908
+            ],
+            "first_output_ns": [
+              36916265,
+              65751458,
+              27136062,
+              25553527,
+              30660056,
+              30120177
+            ],
+            "process_wall_ns": 708527461,
+            "process_user_seconds": 0.684203,
+            "process_system_seconds": 0.01659,
+            "process_cpu_percent": 98.90837526761719,
+            "peak_rss_bytes": 48214016
+          },
+          {
+            "load_ns": 509711759,
+            "infer_ns": [
+              87549068,
+              161485140,
+              73180587,
+              53916880,
+              35261669,
+              33751410
+            ],
+            "first_output_ns": [
+              50491170,
+              50161135,
+              41206355,
+              28173706,
+              18164702,
+              15873704
+            ],
+            "process_wall_ns": 982545442,
+            "process_user_seconds": 0.848314,
+            "process_system_seconds": 0.110332,
+            "process_cpu_percent": 97.56759932127393,
+            "peak_rss_bytes": 48279552
+          },
+          {
+            "load_ns": 316543785,
+            "infer_ns": [
+              39805538,
+              41559005,
+              51426102,
+              33564741,
+              36698699,
+              34782765
+            ],
+            "first_output_ns": [
+              22199469,
+              23008377,
+              21241373,
+              17429622,
+              17652416,
+              21360198
+            ],
+            "process_wall_ns": 590631511,
+            "process_user_seconds": 0.544683,
+            "process_system_seconds": 0.040972,
+            "process_cpu_percent": 99.15742541545502,
+            "peak_rss_bytes": 48242688
+          },
+          {
+            "load_ns": 379702623,
+            "infer_ns": [
+              56295444,
+              46108073,
+              51215701,
+              43526869,
+              33153351,
+              32591122
+            ],
+            "first_output_ns": [
+              36200174,
+              24320449,
+              24656786,
+              28730425,
+              18284929,
+              16682971
+            ],
+            "process_wall_ns": 663573017,
+            "process_user_seconds": 0.589459,
+            "process_system_seconds": 0.056230999999999996,
+            "process_cpu_percent": 97.30504156409964,
+            "peak_rss_bytes": 48795648
+          },
+          {
+            "load_ns": 437362987,
+            "infer_ns": [
+              59724431,
+              64501535,
+              35560686,
+              35714974,
+              34880685,
+              35984528
+            ],
+            "first_output_ns": [
+              37667026,
+              40162244,
+              18804929,
+              20222155,
+              19844163,
+              20054765
+            ],
+            "process_wall_ns": 724570133,
+            "process_user_seconds": 0.6626489999999999,
+            "process_system_seconds": 0.056485,
+            "process_cpu_percent": 99.24974370976453,
+            "peak_rss_bytes": 48377856
+          },
+          {
+            "load_ns": 303535569,
+            "infer_ns": [
+              57370091,
+              38512977,
+              34860412,
+              36170476,
+              39553694,
+              51157703
+            ],
+            "first_output_ns": [
+              36393420,
+              22540147,
+              19785378,
+              20775894,
+              22565707,
+              27498583
+            ],
+            "process_wall_ns": 581653236,
+            "process_user_seconds": 0.5487759999999999,
+            "process_system_seconds": 0.028332999999999997,
+            "process_cpu_percent": 99.2187379492203,
+            "peak_rss_bytes": 48095232
+          },
+          {
+            "load_ns": 292066580,
+            "infer_ns": [
+              45813421,
+              37729536,
+              36188292,
+              33597101,
+              33004140,
+              34008797
+            ],
+            "first_output_ns": [
+              26108666,
+              22219156,
+              18084044,
+              17206565,
+              17640734,
+              19283284
+            ],
+            "process_wall_ns": 533662093,
+            "process_user_seconds": 0.505676,
+            "process_system_seconds": 0.022695999999999997,
+            "process_cpu_percent": 99.00871861250975,
+            "peak_rss_bytes": 47837184
+          },
+          {
+            "load_ns": 288977730,
+            "infer_ns": [
+              40540830,
+              42190432,
+              34506966,
+              38995134,
+              33754389,
+              32847050
+            ],
+            "first_output_ns": [
+              23908789,
+              26550410,
+              20476874,
+              18728349,
+              18693330,
+              16726998
+            ],
+            "process_wall_ns": 531464520,
+            "process_user_seconds": 0.5020589999999999,
+            "process_system_seconds": 0.025657,
+            "process_cpu_percent": 99.29468104474782,
+            "peak_rss_bytes": 48205824
+          }
+        ],
+        "rust": [
+          {
+            "load_ns": 614385048,
+            "infer_ns": [
+              79458106,
+              75007158,
+              42550727,
+              40746874,
+              31628610,
+              38235102
+            ],
+            "first_output_ns": [
+              46051416,
+              39560899,
+              20100391,
+              20855927,
+              17640869,
+              18701527
+            ],
+            "process_wall_ns": 956893441,
+            "process_user_seconds": 0.882405,
+            "process_system_seconds": 0.056525,
+            "process_cpu_percent": 98.12273339639289,
+            "peak_rss_bytes": 46604288
+          },
+          {
+            "load_ns": 405276936,
+            "infer_ns": [
+              46847103,
+              48531759,
+              54973631,
+              58212131,
+              84881513,
+              59694045
+            ],
+            "first_output_ns": [
+              25754753,
+              29515733,
+              32437457,
+              32665490,
+              39313637,
+              28152066
+            ],
+            "process_wall_ns": 804444917,
+            "process_user_seconds": 0.755212,
+            "process_system_seconds": 0.036567999999999996,
+            "process_cpu_percent": 98.42563278947289,
+            "peak_rss_bytes": 46505984
+          },
+          {
+            "load_ns": 243247493,
+            "infer_ns": [
+              39195402,
+              35518802,
+              29755035,
+              30156559,
+              33500814,
+              28389244
+            ],
+            "first_output_ns": [
+              21539109,
+              21831935,
+              15135533,
+              17661698,
+              15824111,
+              14444152
+            ],
+            "process_wall_ns": 462466916,
+            "process_user_seconds": 0.436589,
+            "process_system_seconds": 0.023495,
+            "process_cpu_percent": 99.48473806070055,
+            "peak_rss_bytes": 46465024
+          },
+          {
+            "load_ns": 241483857,
+            "infer_ns": [
+              45173153,
+              39478474,
+              30825748,
+              31785098,
+              30814316,
+              36873707
+            ],
+            "first_output_ns": [
+              26550049,
+              21358500,
+              16542739,
+              17948449,
+              18374048,
+              22268001
+            ],
+            "process_wall_ns": 474608967,
+            "process_user_seconds": 0.44196799999999997,
+            "process_system_seconds": 0.030218,
+            "process_cpu_percent": 99.48948141133626,
+            "peak_rss_bytes": 46522368
+          },
+          {
+            "load_ns": 275821070,
+            "infer_ns": [
+              42664453,
+              41541666,
+              34073520,
+              34930323,
+              32303120,
+              31923039
+            ],
+            "first_output_ns": [
+              25596292,
+              25455082,
+              19407700,
+              18976261,
+              17976203,
+              18307064
+            ],
+            "process_wall_ns": 518744157,
+            "process_user_seconds": 0.492519,
+            "process_system_seconds": 0.022194,
+            "process_cpu_percent": 99.22290074102946,
+            "peak_rss_bytes": 46637056
+          },
+          {
+            "load_ns": 280013016,
+            "infer_ns": [
+              45907352,
+              44713401,
+              61773253,
+              44660358,
+              35433454,
+              31358608
+            ],
+            "first_output_ns": [
+              26408324,
+              22065266,
+              18451798,
+              21356403,
+              19468147,
+              17354622
+            ],
+            "process_wall_ns": 572138622,
+            "process_user_seconds": 0.524868,
+            "process_system_seconds": 0.040697,
+            "process_cpu_percent": 98.85104382972419,
+            "peak_rss_bytes": 46354432
+          },
+          {
+            "load_ns": 261649928,
+            "infer_ns": [
+              43681669,
+              37840100,
+              37911735,
+              35868311,
+              35162385,
+              36288709
+            ],
+            "first_output_ns": [
+              25127318,
+              21828733,
+              18194792,
+              18155722,
+              17522628,
+              20261937
+            ],
+            "process_wall_ns": 510635349,
+            "process_user_seconds": 0.49189,
+            "process_system_seconds": 0.014495,
+            "process_cpu_percent": 99.16763518069722,
+            "peak_rss_bytes": 46288896
+          },
+          {
+            "load_ns": 281416559,
+            "infer_ns": [
+              44724246,
+              39320699,
+              35756223,
+              31964914,
+              35328470,
+              32818556
+            ],
+            "first_output_ns": [
+              29264116,
+              22299912,
+              20234340,
+              18423207,
+              18049986,
+              16542120
+            ],
+            "process_wall_ns": 523967636,
+            "process_user_seconds": 0.472335,
+            "process_system_seconds": 0.044094999999999995,
+            "process_cpu_percent": 98.56143099647474,
+            "peak_rss_bytes": 46338048
+          }
+        ]
+      },
+      "output": {
+        "samples": 66300,
+        "seconds": 2.7625,
+        "peak": 0.3592592477798462,
+        "sha256": "e16d2927426e7ac37a56d49bf7a3ca13b738b23a835fd616bcf439d5980b869c"
+      },
+      "summary": {
+        "go": {
+          "median_load_ms": 310.039677,
+          "median_first_infer_ms": 56.8327675,
+          "median_warm_infer_ms": 37.2141175,
+          "p95_warm_infer_ms": 73.180587,
+          "median_warm_first_output_ms": 21.0086335,
+          "median_process_cpu_ms": 615.6725,
+          "median_process_cpu_percent": 99.08307201398239,
+          "max_peak_rss_mib": 46.53515625
+        },
+        "rust": {
+          "median_load_ms": 277.917043,
+          "median_first_infer_ms": 44.9486995,
+          "median_warm_infer_ms": 35.812267,
+          "p95_warm_infer_ms": 61.773253,
+          "median_warm_first_output_ms": 19.1919805,
+          "median_process_cpu_ms": 515.5715,
+          "median_process_cpu_percent": 99.0093395052107,
+          "max_peak_rss_mib": 44.4765625
+        }
+      }
+    }
+  },
+  "ort_shared_files_bytes": {
+    "libonnxruntime.so.1.23.2": 22326072,
+    "libonnxruntime_providers_shared.so": 14632
+  }
+}
