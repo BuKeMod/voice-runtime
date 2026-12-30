@@ -18,6 +18,40 @@ On Windows run `runtime\target\release\voice-runtime.exe`. The setup downloads t
 
 The default address is `127.0.0.1:8080`. The server has no built-in authentication. Keep the default loopback binding for direct use.
 
+### macOS ARM64 setup for manual acceptance
+
+Use Terminal running natively on Apple Silicon. If `xcode-select -p` reports that the Command Line Tools are missing, run `xcode-select --install` and finish the macOS installation prompt before building. The commands use native Homebrew at `/opt/homebrew`. [Homebrew setup](https://brew.sh/)
+
+```sh
+uname -m                         # Must print arm64
+xcrun --find clang
+eval "$(/opt/homebrew/bin/brew shellenv)"
+brew install python@3.12 node@24 ffmpeg
+export PATH="$HOME/.cargo/bin:$(brew --prefix python@3.12)/libexec/bin:$(brew --prefix node@24)/bin:$PATH"
+
+if ! command -v rustup >/dev/null 2>&1; then
+  curl --proto '=https' --tlsv1.2 -fsSL https://sh.rustup.rs |
+    sh -s -- -y --profile minimal --default-toolchain none
+fi
+rustup toolchain install 1.95.0-aarch64-apple-darwin --profile minimal
+export RUSTUP_TOOLCHAIN=1.95.0-aarch64-apple-darwin
+rustc -vV                         # Check version 1.95.0 and host aarch64-apple-darwin
+python3 --version                 # Homebrew Python 3.12 (project minimum 3.11)
+node --version                    # Node.js 24
+ffmpeg -version
+
+git clone --branch phase-2-assistant --single-branch https://github.com/BuKeMod/voice-runtime.git
+cd voice-runtime
+python3 scripts/prepare.py
+python3 scripts/build-runtime.py build
+file runtime/target/release/voice-runtime
+VOICE_BIND=127.0.0.1:8080 ./runtime/target/release/voice-runtime
+```
+
+The prepared files include the tinyasr and Silero model weights, the Capy Nano TTS model, its voice vector and vocabulary, and the pinned Thai dictionary and JavaScript frontend. Setup also fetches the checksummed ONNX Runtime **1.23.2** CPU archive for macOS ARM64. The build compiles pinned tinyasr and the C bridge with the native toolchain and links to that archive's dylibs. Node.js 24 runs the prepared frontend locally and requires no `npm install`. Setup and the first Cargo build need network access. Afterward, the models and frontend run offline from the repository root.
+
+When the server logs its listening address, open [http://127.0.0.1:8080/](http://127.0.0.1:8080/) in a current browser with AudioWorklet support. In a second terminal, `curl -fsS http://127.0.0.1:8080/health` should return `{"status":"ok"}`. Stop the server with Ctrl+C in its terminal.
+
 ## Push-to-talk assistant
 
 Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/) in a browser with AudioWorklet support. Grant microphone access, hold the mic button or focus it and hold Space, speak Thai, then release to send. The browser converts the recording to 16 kHz mono signed 16-bit PCM WAV. It sends the WAV to STT, submits the transcript to the local mock, and sends the mock reply to TTS.
@@ -34,6 +68,25 @@ Use a physical microphone and speakers or headphones on localhost. The automated
 - [ ] Release while the permission prompt is open. Grant permission and verify that the recording is discarded, the mic indicator goes out, and no turn is sent. Deny permission separately and verify that an error appears.
 - [ ] Move focus away or hide the tab while recording and verify cancellation. Hold through the 30-second limit and verify that it stops and submits once.
 - [ ] Check that all three stage timings appear and that reloading clears the conversation.
+
+### Measure a manual session
+
+Record the commit (`git rev-parse --short HEAD`), Mac model and chip, macOS version (`sw_vers`), and browser version. After one warm-up, speak the same short Thai phrase (for example, `สวัสดีครับ`) five times. Record the UI's **Transcription**, **Reply**, and **Speech** times in milliseconds for each turn and report each stage's median. These timings include local HTTP exchange. If you also time release to audible playback, report it separately as an approximate end-to-end measurement.
+
+While the server is running, open a second terminal:
+
+```sh
+runtime_pid=$(lsof -nP -t -iTCP:8080 -sTCP:LISTEN)
+frontend_pid=$(pgrep -P "$runtime_pid" -x node)
+ps -p "$runtime_pid,$frontend_pid" -o pid,pcpu,rss,comm
+while :; do
+  date '+%H:%M:%S'
+  ps -p "$runtime_pid,$frontend_pid" -o pid,pcpu,rss,comm
+  sleep 1
+done
+```
+
+Let it sample for five idle seconds and through the five turns, then stop sampling with Ctrl+C. Record the idle and highest observed `%CPU` and `RSS` for the server and its Node.js child separately. `%CPU` is the process CPU average sampled by `ps` (100% is one logical core), and `RSS` is resident memory in KiB (divide by 1,024 for MiB). One-second snapshots can miss brief peaks. The browser is outside these two process readings.
 
 ## HTTP API
 

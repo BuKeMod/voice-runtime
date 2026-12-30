@@ -4,6 +4,8 @@ The Phase 1 HTTP runtime lives in `runtime/`. The original command-line prototyp
 
 ## Phase 2
 
+**Manual acceptance pending on macOS ARM64.** Use the `phase-2-assistant` branch for the [Apple Silicon setup](README.md#macos-arm64-setup-for-manual-acceptance), [manual browser checklist](README.md#manual-browser-acceptance-checklist), and [latency, CPU and RAM instructions](README.md#measure-a-manual-session). Capture the commit, device and browser versions, checklist outcomes, and measurements. Physical microphone input and audible speaker output remain unverified. Phase 2 awaits those results before any merge to `main` or Phase 3 work.
+
 The same binary serves the [push-to-talk UI](README.md#push-to-talk-assistant) at `/`. The browser captures bounded mono audio with an AudioWorklet, resamples it to 16 kHz, and runs a turn through transcription, mock reply and speech on the local server. The replaceable reply provider is defined in `runtime/src/assistant.rs`. The assistant router is composed with the standalone voice runtime in the binary.
 
 Use `node runtime/tests/browser.mjs` to check WAV encoding, release during permission, turn serialization, and the playback lock. Use `python3 scripts/build-runtime.py test` for Rust API tests and `python3 scripts/smoke-runtime.py` for the full assistant model path. The [manual acceptance checklist](README.md#manual-browser-acceptance-checklist) covers real microphone and speaker behavior.
