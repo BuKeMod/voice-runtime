@@ -10,6 +10,19 @@ Use `python3 scripts/build-runtime.py test` for the targeted Rust tests. Build w
 
 The speech worker owns a persistent local Node.js process for the validated Thai frontend. The HTTP interface supports Thai and mono PCM WAV input. Request cancellation bounds HTTP wait time and skips abandoned queued jobs. Native calls that have started return on their own schedule.
 
+### Phase 1 verification
+
+Commit `33be35c` passed the pinned native CLI fixture checks, two Rust unit tests, four HTTP integration tests and the real-model localhost smoke test on every target listed below. The smoke test covers model initialization failure, health, model discovery, both audio endpoints, invalid input and graceful shutdown. [GitHub Actions run](https://github.com/BuKeMod/voice-runtime/actions/runs/52763577625)
+
+| Native target | GitHub Actions |
+| --- | --- |
+| Linux x86-64 | [Passed](https://github.com/BuKeMod/voice-runtime/actions/runs/52763577625/job/163310211712) |
+| Linux ARM64 | [Passed](https://github.com/BuKeMod/voice-runtime/actions/runs/52763577625/job/163310211385) |
+| macOS ARM64 | [Passed](https://github.com/BuKeMod/voice-runtime/actions/runs/52763577625/job/163310211376) |
+| Windows x86-64 | [Passed](https://github.com/BuKeMod/voice-runtime/actions/runs/52763577625/job/163310210852) |
+
+The local Linux build also passed formatting and Clippy checks. The raw CLI STT and TTS fixture hashes matched the Phase 0.1 Cloud reference. The implementation and verification are on `phase-1-validation`. Phase 2 requires separate approval.
+
 ## Phase 0.1
 
 Rust is approved. Phase 0.1 validated native builds, model loads, package extraction, STT, TTS and paced STT on Linux x86-64, Linux ARM64, macOS ARM64 and Windows x86-64. The first macOS and Linux x86-64 attempts hit runner setup failures. The individual retries passed on the same commit and workflow. [CI matrix and reports](BENCHMARK.md#github-actions-matrix), [completed GitHub Actions run](https://github.com/BuKeMod/voice-runtime/actions/runs/52753635097/attempts/3)

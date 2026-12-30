@@ -22,4 +22,4 @@ Phase 1 is approved. Build and validate the standalone local HTTP runtime using 
 - Run inference on one dedicated blocking worker per provider. Bound queued work and incoming request bodies. Enforce request deadlines, structured logs, loopback defaults and graceful shutdown.
 - Cover successful and invalid requests, concurrent providers, queue saturation and startup failure with targeted tests. Exercise the real pinned models through the server, and verify native builds and CLI fixture parity on the four Phase 0.1 architectures.
 
-Phase 1 ends with this core and its verification record. Later phases require separate approval.
+Phase 1 is complete. The native CLI checks, Rust tests and localhost smoke test passed on Linux x86-64, Linux ARM64, macOS ARM64 and Windows x86-64. Later phases require separate approval. [GitHub Actions run](https://github.com/BuKeMod/voice-runtime/actions/runs/52763577625)
