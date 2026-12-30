@@ -1,6 +1,14 @@
 # Voice runtime handoff
 
-The workspace contains two local command-line prototypes. The Go and Rust hosts call the same in-process C bridge, which uses tinyasr's static library for STT and the CPU build of ONNX Runtime for Capy. Both hosts accept the same files and produce the same formats. See [BENCHMARK.md](BENCHMARK.md) for the decision and [PLAN.md](PLAN.md) for the approval gate.
+The Phase 1 HTTP runtime lives in `runtime/`. The original command-line prototypes remain available for fixture checks. The Go and Rust hosts call the same in-process C bridge, which uses tinyasr's static library for STT and the CPU build of ONNX Runtime for Capy. Both hosts accept the same files and produce the same formats. See [BENCHMARK.md](BENCHMARK.md) for the decision and [PLAN.md](PLAN.md) for the approval gate.
+
+## Phase 1
+
+The [README](README.md) covers model setup, server configuration and the HTTP contract. The [Phase 1 workflow](.github/workflows/phase-1.yml) checks the unit and HTTP integration tests, the pinned native fixture path and a localhost server smoke test.
+
+Use `python3 scripts/build-runtime.py test` for the targeted Rust tests. Build with `python3 scripts/build-runtime.py build` and run `python3 scripts/smoke-runtime.py` for real model loads, STT, TTS and shutdown. The established Phase 0.1 repro below remains the CLI regression path.
+
+The speech worker owns a persistent local Node.js process for the validated Thai frontend. The HTTP interface supports Thai and mono PCM WAV input. Request cancellation bounds HTTP wait time and skips abandoned queued jobs. Native calls that have started return on their own schedule.
 
 ## Phase 0.1
 
@@ -13,7 +21,7 @@ python3 scripts/prepare.py
 python3 scripts/validate-rust.py x86_64-unknown-linux-gnu
 ```
 
-The validator writes the report and distribution archive under `.phase0/validation/`. Each started CI job uploads its JSON report if one was produced. Phase 1 requires separate approval.
+The validator writes the report and distribution archive under `.phase0/validation/`. Each started CI job uploads its JSON report if one was produced. Phase 0.1 is approved and Phase 1 uses the validated native workflow and assets.
 
 ### Paced STT
 

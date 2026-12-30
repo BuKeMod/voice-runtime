@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Exercise the compiled server over localhost using the verified speech fixture."""
+import io
+import json
+import os
+from pathlib import Path
+import platform
+import signal
+import struct
+import subprocess
+import tempfile
+import time
+import urllib.error
+import urllib.request
+import wave
+
+from prepare import ROOT, WORK
+
+WINDOWS = platform.system() == "Windows"
+BINARY = ROOT / "runtime/target/release" / ("voice-runtime.exe" if WINDOWS else "voice-runtime")
+EXPECTED_TH = "อุปกรณ์พร้อมใช้งานแล้วครับ อุณหภูมิปัจจุบัน 25 องศาเซลเซียส"
+
+
+def request(base, endpoint, body=None, content_type=None):
+    headers = {"Content-Type": content_type} if content_type else {}
+    req = urllib.request.Request(f"{base}{endpoint}", data=body, headers=headers)
+    try:
+        response = urllib.request.urlopen(req, timeout=35)
+    except urllib.error.HTTPError as error:
+        response = error
+    with response:
+        return response.status, response.headers.get_content_type(), response.read()
+
+
+def stt_fixture():
+    source = (WORK / "fixtures/speech.f32").read_bytes()
+    wav = io.BytesIO()
+    with wave.open(wav, "wb") as audio:
+        audio.setparams((1, 2, 16000, 0, "NONE", "not compressed"))
+        samples = (max(-32768, min(32767, round(value * 32768))) for value, in struct.iter_unpack("<f", source))
+        audio.writeframes(b"".join(struct.pack("<h", sample) for sample in samples))
+    return (
+        b'--voice\r\nContent-Disposition: form-data; name="model"\r\n\r\ntinyasr-th-lo\r\n'
+        b'--voice\r\nContent-Disposition: form-data; name="file"; filename="speech.wav"\r\n'
+        b'Content-Type: audio/wav\r\n\r\n' + wav.getvalue() + b"\r\n--voice--\r\n"
+    )
+
+
+def address(process, log_path):
+    deadline = time.monotonic() + 60
+    while time.monotonic() < deadline and process.poll() is None:
+        for line in log_path.read_text(encoding="utf-8", errors="replace").splitlines():
+            try:
+                fields = json.loads(line).get("fields", {})
+            except json.JSONDecodeError:
+                continue
+            if fields.get("message") == "voice runtime listening":
+                return "http://" + fields["address"]
+        time.sleep(0.05)
+    raise RuntimeError("Voice runtime did not start")
+
+
+def main():
+    env = {**os.environ, "VOICE_BIND": "127.0.0.1:0", "VOICE_ASSETS": str(WORK),
+           "VOICE_G2P_SCRIPT": str(ROOT / "scripts/thai-g2p.mjs"), "RUST_LOG": "info"}
+    with tempfile.TemporaryDirectory(dir=WORK) as temp:
+        log_path = Path(temp) / "runtime.log"
+        startup_failure = subprocess.run(
+            [BINARY], cwd=ROOT, env={**env, "VOICE_ASSETS": str(Path(temp) / "missing")},
+            capture_output=True, timeout=30,
+        )
+        assert startup_failure.returncode != 0
+        assert b"stt: Could not load" in startup_failure.stdout, startup_failure.stdout
+        assert b"voice runtime listening" not in startup_failure.stdout
+
+        with log_path.open("wb") as log:
+            process = subprocess.Popen([BINARY], env=env, cwd=ROOT, stdout=log, stderr=log,
+                                       creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if WINDOWS else 0)
+            try:
+                base = address(process, log_path)
+                status, _, raw = request(base, "/health")
+                assert (status, json.loads(raw)) == (200, {"status": "ok"})
+                status, _, raw = request(base, "/v1/models")
+                assert status == 200 and [model["id"] for model in json.loads(raw)["data"]] == [
+                    "tinyasr-th-lo", "capy-nano-tts"
+                ]
+                status, _, raw = request(base, "/v1/audio/transcriptions", stt_fixture(),
+                                         "multipart/form-data; boundary=voice")
+                assert (status, json.loads(raw)["text"]) == (200, EXPECTED_TH), (status, raw)
+                speech = json.dumps({"model": "capy-nano-tts", "voice": "clean_male",
+                                     "input": "สวัสดีครับ วันนี้อากาศดี"}).encode()
+                status, content_type, raw = request(base, "/v1/audio/speech", speech, "application/json")
+                assert (status, content_type) == (200, "audio/wav"), (status, content_type)
+                with wave.open(io.BytesIO(raw), "rb") as wav:
+                    assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, 2, 24000)
+                    assert wav.getnframes() > 2400 and any(wav.readframes(wav.getnframes()))
+                status, _, raw = request(base, "/v1/audio/speech", b"{}", "application/json")
+                assert status == 400 and json.loads(raw)["error"]["code"] == "invalid_request"
+                process.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGTERM)
+                assert process.wait(timeout=15) == 0
+                print("Verified localhost health, model list, native STT/TTS, invalid input, initialization failure and shutdown")
+            except Exception:
+                print(log_path.read_text(encoding="utf-8", errors="replace"))
+                raise
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+
+
+if __name__ == "__main__":
+    main()

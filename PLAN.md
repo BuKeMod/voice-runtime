@@ -13,11 +13,13 @@ Rust is approved as the primary implementation language. See [BENCHMARK.md](BENC
 
 Phase 0.1 is complete. All four GitHub-hosted targets passed build, package, functional and pacing checks on the existing fixture. [CI matrix and platform evidence](BENCHMARK.md#github-actions-matrix)
 
-## Proposed work after Phase 1 approval
+## Phase 1 Voice Runtime Core
 
-1. Validate a Rust integration for tinyasr using its typed model, file and session APIs. Verify fixture parity and measure the effect of removing the C host seam for STT. For Capy, keep one CPU ONNX Runtime integration and a small boundary for its model inputs, state, and audio chunks. Retain the pinned models and their notices.
-2. Test real-time input and output with a microphone and speaker. Measure first meaningful partial, final commit, time from text to the first playable buffer, sustained throughput, cancellation and backpressure. Use live-paced fixtures and an actual device to confirm behavior.
-3. Validate Thai normalization, segmentation, tone symbols, numerals, names, and Thai-English code-switching with a small reviewed corpus. Measure the offline G2P footprint and startup cost before deciding how to package it.
-4. Build the Voice Assistant's speech path after the runtime acceptance checks. Discord and desktop clients can use the same local APIs when those applications enter scope.
+Phase 1 is approved. Build and validate the standalone local HTTP runtime using the pinned Rust prototype engines.
 
-Each step assumes local CPU inference and minimal runtime dependencies. No LLM choice or production architecture decision is needed to close this phase.
+- Expose health, model listing, multipart transcription and JSON speech routes. Document accepted fields, WAV and PCM formats and the API error envelope.
+- Load the pinned models and Thai frontend once before serving. Keep the STT and TTS provider interfaces replaceable independently.
+- Run inference on one dedicated blocking worker per provider. Bound queued work and incoming request bodies. Enforce request deadlines, structured logs, loopback defaults and graceful shutdown.
+- Cover successful and invalid requests, concurrent providers, queue saturation and startup failure with targeted tests. Exercise the real pinned models through the server, and verify native builds and CLI fixture parity on the four Phase 0.1 architectures.
+
+Phase 1 ends with this core and its verification record. Later phases require separate approval.

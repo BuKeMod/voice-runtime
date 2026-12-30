@@ -109,10 +109,16 @@ done:
     return data;
 }
 
-Engine *engine_prepare(int mode, const char *input_path, const char *output_path) {
+Engine *engine_new(int mode) {
     Engine *engine = calloc(1, sizeof(*engine));
     if (!engine) return NULL;
     engine->mode = mode;
+    return engine;
+}
+
+Engine *engine_prepare(int mode, const char *input_path, const char *output_path) {
+    Engine *engine = engine_new(mode);
+    if (!engine) return NULL;
     engine->input = read_file(input_path, mode == ENGINE_TTS ? sizeof(int64_t) : sizeof(float), &engine->count);
     size_t path_size = strlen(output_path) + 1;
     engine->output_path = malloc(path_size);
@@ -231,15 +237,19 @@ static int run_stt_stream(Engine *engine, FILE *file, int64_t *first) {
     return success;
 }
 
-static int drain_stt(tinyasr_file *file, FILE *output, int64_t start, int64_t *first) {
+static int drain_stt(tinyasr_file *file, EngineWrite write, void *context, int64_t start, int64_t *first) {
     const char *words;
     while ((words = tinyasr_file_next(file))) {
-        if (!write_event(output, words, start, first)) return 0;
+        if (!*words || strcmp(words, "[]") == 0) continue;
+        if (*first < 0 && strstr(words, "\"text\":")) *first = now_ns() - start;
+        if (!write(context, words, strlen(words)) || !write(context, "\n", 1)) return 0;
     }
     return 1;
 }
 
-static int run_stt_file(Engine *engine, FILE *output, int64_t *first) {
+int engine_transcribe(Engine *engine, const float *pcm, size_t samples,
+                      EngineWrite write, void *context, int64_t *first) {
+    *first = -1;
     char error[512] = {0};
     int64_t start = now_ns();
     tinyasr_file *file = tinyasr_file_new(engine->asr, "th", 4, error, sizeof(error));
@@ -247,17 +257,16 @@ static int run_stt_file(Engine *engine, FILE *output, int64_t *first) {
         fprintf(stderr, "tinyasr: %s\n", error);
         return 0;
     }
-    const float *pcm = engine->input;
     int success = 1;
-    for (size_t pos = 0; pos < engine->count && success; pos += 1600) {
-        size_t count = engine->count - pos;
+    for (size_t pos = 0; pos < samples && success; pos += 1600) {
+        size_t count = samples - pos;
         if (count > 1600) count = 1600;
         tinyasr_file_push(file, pcm + pos, count);
-        success = drain_stt(file, output, start, first);
+        success = drain_stt(file, write, context, start, first);
     }
     if (success) {
         tinyasr_file_finish(file);
-        success = drain_stt(file, output, start, first);
+        success = drain_stt(file, write, context, start, first);
     }
     tinyasr_file_free(file);
     return success;
@@ -306,19 +315,19 @@ done:
     return success;
 }
 
-static int tts_step(Engine *engine, FILE *file, int64_t *first, int64_t start,
-                    size_t pos, int64_t commit, OrtValue *values[INPUT_COUNT]) {
+static int tts_step(Engine *engine, int64_t *ids, size_t window, int64_t commit,
+                    EngineWrite write, void *context, int64_t *first, int64_t start,
+                    OrtValue *values[INPUT_COUNT]) {
     const OrtApi *ort = engine->ort;
     OrtValue *result[OUTPUT_COUNT] = {0};
     OrtTensorTypeAndShapeInfo *audio_info = NULL;
-    size_t window = engine->count - pos;
     const size_t lookahead = 8;
     if (window > (size_t)commit + lookahead) window = (size_t)commit + lookahead;
     int64_t ids_shape[] = {1, (int64_t)window};
     int64_t scalar_shape[] = {1};
     int success = 0;
 
-    ORT(CreateTensorWithDataAsOrtValue(engine->memory, (int64_t *)engine->input + pos,
+    ORT(CreateTensorWithDataAsOrtValue(engine->memory, ids,
         window * sizeof(int64_t), ids_shape, 2, ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &values[0]));
     ORT(CreateTensorWithDataAsOrtValue(engine->memory, &commit, sizeof(commit), scalar_shape, 1,
         ONNX_TENSOR_ELEMENT_DATA_TYPE_INT64, &values[2]));
@@ -331,7 +340,8 @@ static int tts_step(Engine *engine, FILE *file, int64_t *first, int64_t start,
     ORT(GetTensorShapeElementCount(audio_info, &count));
     ORT(GetTensorMutableData(result[0], &audio));
     if (count > 0 && *first < 0) *first = now_ns() - start;
-    if (count > 0 && fwrite(audio, sizeof(float), count, file) != count) goto done;
+    if (count > SIZE_MAX / sizeof(float) ||
+        (count > 0 && !write(context, audio, count * sizeof(float)))) goto done;
     for (size_t i = 0; i < STATE_COUNT; i++) {
         ort->ReleaseValue(values[3 + i]);
         values[3 + i] = result[1 + i];
@@ -350,7 +360,9 @@ done:
     return success;
 }
 
-static int run_tts(Engine *engine, FILE *file, int64_t *first) {
+int engine_synthesize(Engine *engine, int64_t *ids, size_t count,
+                      EngineWrite write, void *context, int64_t *first) {
+    *first = -1;
     int64_t start = now_ns();
     const OrtApi *ort = engine->ort;
     OrtValue *values[INPUT_COUNT] = {0};
@@ -361,10 +373,11 @@ static int run_tts(Engine *engine, FILE *file, int64_t *first) {
     for (size_t i = 3; i < INPUT_COUNT; i++) {
         if (!zero_state(engine, i, &values[i])) goto done;
     }
-    for (size_t pos = 0, chunk = 36; pos < engine->count; chunk += 8) {
-        size_t commit = engine->count - pos;
+    for (size_t pos = 0, chunk = 36; pos < count; chunk += 8) {
+        size_t commit = count - pos;
         if (commit > chunk) commit = chunk;
-        if (!tts_step(engine, file, first, start, pos, (int64_t)commit, values)) goto done;
+        if (!tts_step(engine, ids + pos, count - pos, (int64_t)commit,
+                      write, context, first, start, values)) goto done;
         pos += commit;
     }
     success = *first >= 0;
@@ -373,6 +386,10 @@ done:
         if (values[i]) ort->ReleaseValue(values[i]);
     }
     return success;
+}
+
+static int file_write(void *context, const void *data, size_t length) {
+    return fwrite(data, 1, length, context) == length;
 }
 
 int engine_run(Engine *engine, int64_t *first_output_ns) {
@@ -384,9 +401,13 @@ int engine_run(Engine *engine, int64_t *first_output_ns) {
     }
     int success;
     switch (engine->mode) {
-    case ENGINE_TTS: success = run_tts(engine, file, first_output_ns); break;
+    case ENGINE_TTS:
+        success = engine_synthesize(engine, engine->input, engine->count, file_write, file, first_output_ns);
+        break;
     case ENGINE_STT_STREAM: success = run_stt_stream(engine, file, first_output_ns); break;
-    default: success = run_stt_file(engine, file, first_output_ns); break;
+    default:
+        success = engine_transcribe(engine, engine->input, engine->count, file_write, file, first_output_ns);
+        break;
     }
     if (fclose(file) != 0) {
         perror(engine->output_path);
