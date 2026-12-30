@@ -41,7 +41,7 @@ pub fn router(runtime: Arc<Runtime>) -> Router {
         .with_state(runtime)
 }
 
-async fn log_request(request: Request, next: Next) -> Response {
+pub(crate) async fn log_request(request: Request, next: Next) -> Response {
     let method = request.method().clone();
     let route = request
         .extensions()
@@ -254,7 +254,7 @@ fn check_model(model: Option<&str>, expected: &str) -> Result<(), ApiError> {
     }
 }
 
-struct ApiError {
+pub(crate) struct ApiError {
     status: StatusCode,
     code: &'static str,
     message: &'static str,
@@ -275,10 +275,10 @@ impl ApiError {
             param,
         }
     }
-    fn invalid(message: &'static str, param: Option<&'static str>) -> Self {
+    pub(crate) fn invalid(message: &'static str, param: Option<&'static str>) -> Self {
         Self::new(StatusCode::BAD_REQUEST, "invalid_request", message, param)
     }
-    fn body(status: StatusCode, message: &'static str) -> Self {
+    pub(crate) fn body(status: StatusCode, message: &'static str) -> Self {
         match status {
             StatusCode::PAYLOAD_TOO_LARGE => Self::new(
                 status,
@@ -319,7 +319,7 @@ impl ApiError {
             None,
         )
     }
-    fn internal(message: impl std::fmt::Display) -> Self {
+    pub(crate) fn internal(message: impl std::fmt::Display) -> Self {
         tracing::error!(detail = %message, "inference failed");
         Self::new(
             StatusCode::INTERNAL_SERVER_ERROR,

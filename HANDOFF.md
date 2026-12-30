@@ -2,6 +2,14 @@
 
 The Phase 1 HTTP runtime lives in `runtime/`. The original command-line prototypes remain available for fixture checks. The Go and Rust hosts call the same in-process C bridge, which uses tinyasr's static library for STT and the CPU build of ONNX Runtime for Capy. Both hosts accept the same files and produce the same formats. See [BENCHMARK.md](BENCHMARK.md) for the decision and [PLAN.md](PLAN.md) for the approval gate.
 
+## Phase 2
+
+The same binary serves the [push-to-talk UI](README.md#push-to-talk-assistant) at `/`. The browser captures bounded mono audio with an AudioWorklet, resamples it to 16 kHz, and runs a turn through transcription, mock reply and speech on the local server. The replaceable reply provider is defined in `runtime/src/assistant.rs`. The assistant router is composed with the standalone voice runtime in the binary.
+
+Use `node runtime/tests/browser.mjs` to check WAV encoding, release during permission, turn serialization, and the playback lock. Use `python3 scripts/build-runtime.py test` for Rust API tests and `python3 scripts/smoke-runtime.py` for the full assistant model path. The [manual acceptance checklist](README.md#manual-browser-acceptance-checklist) covers real microphone and speaker behavior.
+
+Phase 2 verification on Linux passed nine Rust tests, five Node.js tests, the real-model localhost smoke test, formatting and Clippy. Headless Chromium used the pinned speech fixture as a synthetic microphone. It recorded and uploaded a WAV, displayed the transcript and reply with all three timings, played the synthesized audio through the browser media element, and kept the microphone closed during playback. Physical input, audible speaker output, and permission or autoplay behavior on other browsers remain manual checks.
+
 ## Phase 1
 
 The [README](README.md) covers model setup, server configuration and the HTTP contract. The [Phase 1 workflow](.github/workflows/phase-1.yml) checks the unit and HTTP integration tests, the pinned native fixture path and a localhost server smoke test.

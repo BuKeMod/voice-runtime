@@ -110,6 +110,8 @@ def main():
                                        creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if WINDOWS else 0)
             try:
                 base = address(process, log_path)
+                status, content_type, raw = request(base, "/")
+                assert (status, content_type) == (200, "text/html") and b"Hold to talk" in raw
                 status, _, raw = request(base, "/health")
                 assert (status, json.loads(raw)) == (200, {"status": "ok"})
                 status, _, raw = request(base, "/v1/models")
@@ -119,8 +121,11 @@ def main():
                 status, _, raw = request(base, "/v1/audio/transcriptions", stt_fixture(),
                                          "multipart/form-data; boundary=voice")
                 assert (status, json.loads(raw)["text"]) == (200, EXPECTED_TH), (status, raw)
+                reply = json.dumps({"transcript": json.loads(raw)["text"]}).encode()
+                status, _, raw = request(base, "/v1/assistant/reply", reply, "application/json")
+                assert (status, json.loads(raw)["text"]) == (200, "ได้รับข้อความแล้วครับ")
                 speech = json.dumps({"model": "capy-nano-tts", "voice": "clean_male",
-                                     "input": "สวัสดีครับ วันนี้อากาศดี"}).encode()
+                                     "input": json.loads(raw)["text"]}).encode()
                 status, content_type, raw = request(base, "/v1/audio/speech", speech, "application/json")
                 assert (status, content_type) == (200, "audio/wav"), (status, content_type)
                 with wave.open(io.BytesIO(raw), "rb") as wav:
@@ -131,7 +136,7 @@ def main():
                 with child_exit(int(frontend_pid.read_text())):
                     process.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGTERM)
                     assert process.wait(timeout=15) == 0
-                print("Verified localhost health, model list, native STT/TTS, invalid input, initialization failure, shutdown and Node.js cleanup")
+                print("Verified assistant UI, localhost health, model list, STT → mock reply → TTS, invalid input, initialization failure, shutdown and Node.js cleanup")
             except Exception:
                 print(log_path.read_text(encoding="utf-8", errors="replace"))
                 raise

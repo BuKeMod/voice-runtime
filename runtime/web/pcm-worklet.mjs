@@ -1,0 +1,30 @@
+class MicrophoneCapture extends AudioWorkletProcessor {
+  constructor({ processorOptions }) {
+    super();
+    this.buffer = new Float32Array(processorOptions.maxFrames);
+    this.length = 0;
+    this.port.onmessage = () => this.finish(false);
+  }
+
+  finish(limit) {
+    if (!this.buffer) return;
+    const samples = this.buffer.subarray(0, this.length);
+    this.buffer = null;
+    this.port.postMessage({ samples, limit }, [samples.buffer]);
+  }
+
+  process([channels]) {
+    if (!this.buffer) return false;
+    if (!channels?.length) return true;
+    const count = Math.min(channels[0].length, this.buffer.length - this.length);
+    for (let i = 0; i < count; i++) {
+      let sum = 0;
+      for (const channel of channels) sum += channel[i];
+      this.buffer[this.length++] = sum / channels.length;
+    }
+    if (this.length === this.buffer.length) this.finish(true);
+    return this.buffer !== null;
+  }
+}
+
+registerProcessor("microphone-capture", MicrophoneCapture);

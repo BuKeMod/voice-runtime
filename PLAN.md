@@ -23,3 +23,13 @@ Phase 1 is approved. Build and validate the standalone local HTTP runtime using 
 - Cover successful and invalid requests, concurrent providers, queue saturation and startup failure with targeted tests. Exercise the real pinned models through the server, and verify native builds and CLI fixture parity on the four Phase 0.1 architectures.
 
 Phase 1 is complete. The native CLI checks, Rust tests and localhost smoke test passed on Linux x86-64, Linux ARM64, macOS ARM64 and Windows x86-64. Later phases require separate approval. [GitHub Actions run](https://github.com/BuKeMod/voice-runtime/actions/runs/52763577625)
+
+## Phase 2 Voice Assistant MVP
+
+Phase 2 is approved after the Phase 1 gate. Serve an embedded, same-origin HTML, CSS and vanilla JavaScript page.
+
+- Capture one push-to-talk turn at a time. Convert audio to 16 kHz mono signed 16-bit PCM WAV, stop the microphone on release or cancellation, and keep it locked while the turn is processing or playing.
+- Reuse the existing audio APIs and add a replaceable deterministic mock reply provider. Show the transcript, response, state, errors and stage timings. Keep session data in memory.
+- Verify audio conversion, API behavior, queue and turn state, and the model flow using targeted automated tests. Use the [manual checklist](README.md#manual-browser-acceptance-checklist) for physical microphone and audible playback behavior.
+
+Phase 2 is complete. The local API, synthetic browser turn and playback lock passed automated checks. Physical-device checks remain in the [manual browser acceptance checklist](README.md#manual-browser-acceptance-checklist). Later phases require separate approval.

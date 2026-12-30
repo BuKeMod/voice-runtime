@@ -1,3 +1,4 @@
+mod assistant;
 mod audio;
 mod config;
 mod http;
@@ -8,6 +9,7 @@ use std::{sync::Arc, thread::JoinHandle};
 
 use tokio::sync::Semaphore;
 
+pub use assistant::{LlmProvider, MockLlm, assistant_router};
 pub use config::{Config, Limits};
 pub use native::{Capy, TinyAsr};
 use worker::Worker;

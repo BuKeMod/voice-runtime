@@ -1,6 +1,6 @@
 use std::{net::SocketAddr, process::ExitCode};
 
-use voice_runtime::{Capy, Config, TinyAsr};
+use voice_runtime::{Capy, Config, MockLlm, TinyAsr, assistant_router};
 
 #[tokio::main]
 async fn main() -> ExitCode {
@@ -29,6 +29,7 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
         move || Capy::load(&config.assets, &config.node, &config.phonemizer),
     )
     .await?;
+    let router = router.merge(assistant_router(MockLlm));
     let result = async move {
         let listener = tokio::net::TcpListener::bind(config.bind).await?;
         let address: SocketAddr = listener.local_addr()?;
