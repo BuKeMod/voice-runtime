@@ -21,7 +21,7 @@ Commit `33be35c` passed the pinned native CLI fixture checks, two Rust unit test
 | macOS ARM64 | [Passed](https://github.com/BuKeMod/voice-runtime/actions/runs/52763577625/job/163310211376) |
 | Windows x86-64 | [Passed](https://github.com/BuKeMod/voice-runtime/actions/runs/52763577625/job/163310210852) |
 
-The local Linux build also passed formatting and Clippy checks. The raw CLI STT and TTS fixture hashes matched the Phase 0.1 Cloud reference. The implementation and verification are on `phase-1-validation`. Phase 2 requires separate approval.
+The local Linux build also passed formatting and Clippy checks. The raw CLI STT and TTS fixture hashes matched the Phase 0.1 Cloud reference. The Phase 1 gate confirmed HTTP deadlines, expiry of queued requests, saturation backpressure, and Node.js child exit on server shutdown. The gate ran on Linux with controlled Rust time and the real pinned model smoke test. The production runtime needed no change.
 
 ## Phase 0.1
 

@@ -18,3 +18,4 @@ cc = "1.2"
 
 [dev-dependencies]
 tower = { version = "0.5", features = ["util"] }
+tokio = { version = "1.49", features = ["test-util"] }

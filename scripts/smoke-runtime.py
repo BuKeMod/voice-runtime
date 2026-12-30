@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Exercise the compiled server over localhost using the verified speech fixture."""
+from contextlib import contextmanager
 import io
 import json
 import os
@@ -60,11 +61,42 @@ def address(process, log_path):
     raise RuntimeError("Voice runtime did not start")
 
 
+
+@contextmanager
+def child_exit(pid):
+    """Keep the frontend identity while the server shuts down."""
+    if WINDOWS:
+        import _winapi
+        handle = _winapi.OpenProcess(0x00100000, False, pid)  # SYNCHRONIZE
+        try:
+            yield
+            assert _winapi.WaitForSingleObject(handle, 0) == 0, "Node.js is still running"
+        finally:
+            _winapi.CloseHandle(handle)
+    else:
+        os.kill(pid, 0)
+        yield
+        try:
+            os.kill(pid, 0)
+        except ProcessLookupError:
+            pass
+        else:
+            raise AssertionError("Node.js is still running")
+
 def main():
     env = {**os.environ, "VOICE_BIND": "127.0.0.1:0", "VOICE_ASSETS": str(WORK),
            "VOICE_G2P_SCRIPT": str(ROOT / "scripts/thai-g2p.mjs"), "RUST_LOG": "info"}
     with tempfile.TemporaryDirectory(dir=WORK) as temp:
         log_path = Path(temp) / "runtime.log"
+        frontend_pid = Path(temp) / "frontend.pid"
+        frontend_probe = Path(temp) / "frontend.mjs"
+        frontend_probe.write_text(
+            'import { writeFileSync } from "node:fs";\n'
+            f'writeFileSync({json.dumps(str(frontend_pid))}, String(process.pid));\n'
+            f'await import({json.dumps((ROOT / "scripts/thai-g2p.mjs").as_uri())});\n',
+            encoding="utf-8",
+        )
+        env["VOICE_G2P_SCRIPT"] = str(frontend_probe)
         startup_failure = subprocess.run(
             [BINARY], cwd=ROOT, env={**env, "VOICE_ASSETS": str(Path(temp) / "missing")},
             capture_output=True, timeout=30,
@@ -96,9 +128,10 @@ def main():
                     assert wav.getnframes() > 2400 and any(wav.readframes(wav.getnframes()))
                 status, _, raw = request(base, "/v1/audio/speech", b"{}", "application/json")
                 assert status == 400 and json.loads(raw)["error"]["code"] == "invalid_request"
-                process.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGTERM)
-                assert process.wait(timeout=15) == 0
-                print("Verified localhost health, model list, native STT/TTS, invalid input, initialization failure and shutdown")
+                with child_exit(int(frontend_pid.read_text())):
+                    process.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGTERM)
+                    assert process.wait(timeout=15) == 0
+                print("Verified localhost health, model list, native STT/TTS, invalid input, initialization failure, shutdown and Node.js cleanup")
             except Exception:
                 print(log_path.read_text(encoding="utf-8", errors="replace"))
                 raise

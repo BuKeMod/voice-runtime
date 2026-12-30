@@ -395,3 +395,68 @@ async fn initialization_failure_does_not_start_http_and_releases_initialized_pro
     assert_eq!(failed, "tts: voice missing");
     assert_eq!(drops.load(Ordering::SeqCst), 1);
 }
+
+#[tokio::test]
+async fn timeout_expires_the_queued_job_without_interrupting_active_inference() {
+    let gate = Arc::new(Gate::default());
+    let _release_on_drop = ReleaseOnDrop(gate.clone());
+    let worker_gate = gate.clone();
+    let calls = Arc::new(AtomicUsize::new(0));
+    let count = calls.clone();
+    let (entered, waiting) = oneshot::channel();
+    let (router, workers) = start(
+        Limits {
+            queue_capacity: 1,
+            ..Limits::default()
+        },
+        move || {
+            Ok(GatedStt {
+                entered: Some(entered),
+                gate: worker_gate,
+                calls: count,
+            })
+        },
+        || Ok(SpeechStub),
+    )
+    .await
+    .unwrap();
+
+    let active = tokio::spawn(router.clone().oneshot(transcription()));
+    tokio::time::timeout(Duration::from_secs(3), waiting)
+        .await
+        .unwrap()
+        .unwrap();
+    tokio::time::pause();
+    let mut queued = Box::pin(router.clone().oneshot(transcription()));
+    poll_fn(|cx| {
+        assert!(queued.as_mut().poll(cx).is_pending());
+        Poll::Ready(())
+    })
+    .await;
+    assert_eq!(
+        router
+            .clone()
+            .oneshot(transcription())
+            .await
+            .unwrap()
+            .status(),
+        StatusCode::TOO_MANY_REQUESTS
+    );
+    tokio::time::advance(Duration::from_secs(31)).await;
+    for response in [active.await.unwrap().unwrap(), queued.await.unwrap()] {
+        assert_eq!(response.status(), StatusCode::GATEWAY_TIMEOUT);
+        assert_eq!(
+            json_body(response).await["error"]["code"],
+            "request_timeout"
+        );
+    }
+    assert_eq!(calls.load(Ordering::SeqCst), 1);
+    gate.release();
+    drop(router);
+    workers.join().await.unwrap();
+    assert_eq!(
+        calls.load(Ordering::SeqCst),
+        1,
+        "expired work reached inference"
+    );
+}
