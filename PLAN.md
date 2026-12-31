@@ -32,4 +32,10 @@ Phase 2 is approved after the Phase 1 gate. Serve an embedded, same-origin HTML,
 - Reuse the existing audio APIs and add a replaceable deterministic mock reply provider. Show the transcript, response, state, errors and stage timings. Keep session data in memory.
 - Verify audio conversion, API behavior, queue and turn state, and the model flow using targeted automated tests. Use the [manual checklist](README.md#manual-browser-acceptance-checklist) for physical microphone and audible playback behavior.
 
-Phase 2 is complete. The local API, synthetic browser turn and playback lock passed automated checks. Physical-device checks remain in the [manual browser acceptance checklist](README.md#manual-browser-acceptance-checklist). Later phases require separate approval.
+- Verify server startup and real-model STT and TTS from both the source tree and an extracted runtime under a CommonJS parent. Include the generated ESM package.json with the Thai G2P assets.
+
+- Require a live, unmuted track and buffered frames before Recording. Allow an explicitly enabled microphone session to reuse the stream, with a fresh recorder per press. Stop the session on disable, device loss, hidden tab or page exit. Never retain or send idle audio.
+- Accept intermittent physical capture failures as a known Phase 2 limitation. The root cause remains unresolved even with stream reuse. Temporarily show Preparing for a configurable 1,500 ms after readiness, buffering throughout, before showing Recording.
+- Silence should produce no reply or playback. Keep raw audio out of diagnostic logs.
+
+**PASS with Known Limitation.** The project owner accepted intermittent capture failures. Physical input and audible playback passed on macOS ARM64. Three successful turns averaged 209.3 ms of browser-reported processing before the workaround. Its physical effectiveness remains unverified. See [manual and automated results](HANDOFF.md#phase-2--pass-with-known-limitation). Phase 3 requires separate approval.

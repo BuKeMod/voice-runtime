@@ -113,6 +113,9 @@ def main():
     with concurrent.futures.ThreadPoolExecutor(max_workers=8) as executor:
         list(executor.map(lambda args: fetch(*args), jobs))
 
+    # Keep the upstream ES modules independent of any enclosing Node package.
+    (WORK / "capy" / G2P / "package.json").write_text('{"type":"module"}\n', encoding="utf-8")
+
     for path in ("th-lo.tzf", "silero_vad.onnx"):
         with gzip.open(WORK / f"{path}.gz", "rb") as source, (WORK / path).open("wb") as target:
             shutil.copyfileobj(source, target)

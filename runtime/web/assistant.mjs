@@ -1,6 +1,11 @@
-import { captureMicrophone } from "./capture.mjs";
+import { MAX_RECORDING_SECONDS } from "./wav.mjs";
+import { captureMicrophone, openMicrophone } from "./capture.mjs";
 import { VoiceTurn } from "./turn.mjs";
 
+const session = document.querySelector("#session");
+const sessionStatus = document.querySelector("#session-status");
+let sessionController;
+let sessionStream;
 const talk = document.querySelector("#talk");
 const talkLabel = document.querySelector("#talk-label");
 const status = document.querySelector("#status");
@@ -9,10 +14,15 @@ const turns = document.querySelector("#turns");
 const audio = document.querySelector("#audio");
 const playback = document.querySelector("#playback");
 const skip = document.querySelector("#skip");
+const options = new URLSearchParams(location.search);
+const delay = options.get("readinessDelayMs");
+const diagnose = options.get("diagnostics") === "1"
+  ? stats => console.info("Voice diagnostics", stats) : undefined;
 
 const states = {
   ready: "Ready",
   opening: "Opening microphone…",
+  preparing: "Preparing…",
   closing: "Waiting for the microphone prompt to close…",
   recording: "Recording…",
   encoding: "Preparing audio…",
@@ -24,11 +34,12 @@ const states = {
 };
 
 function setState(phase, error) {
-  const recording = phase === "recording";
+  const recording = phase === "recording" || phase === "preparing";
   const idle = phase === "ready" || phase === "error";
+  session.disabled = !session.checked && !idle;
   talk.setAttribute("aria-pressed", String(recording));
   talk.setAttribute("aria-disabled", String(!idle && !recording && phase !== "opening"));
-  talkLabel.textContent = recording ? "Release to send" : "Hold to talk";
+  talkLabel.textContent = phase === "preparing" ? "Preparing…" : recording ? "Release to send" : "Hold to talk";
   status.dataset.state = phase;
   status.dataset.error = String(phase === "error");
   status.textContent = error || states[phase];
@@ -83,7 +94,15 @@ async function transcribe(wav, signal) {
   form.append("model", "tinyasr-th-lo");
   form.append("language", "th");
   form.append("file", wav, "recording.wav");
-  return (await (await post("/v1/audio/transcriptions", form, signal, false)).json()).text;
+  try {
+    const response = await post("/v1/audio/transcriptions", form, signal, false);
+    const { text } = await response.json();
+    diagnose?.({ stt: text.trim() ? "recognized" : "empty" });
+    return text;
+  } catch (error) {
+    diagnose?.({ stt: signal.aborted ? "aborted" : "error" });
+    throw error;
+  }
 }
 
 async function reply(transcript, signal) {
@@ -129,14 +148,54 @@ async function play(blob, signal, playbackState) {
 }
 
 const turn = new VoiceTurn({
-  capture: captureMicrophone, transcribe, reply, synthesize, play,
+  readinessDelayMs: /^\d+$/.test(delay) && Number(delay) < MAX_RECORDING_SECONDS * 1000 ? Number(delay) : undefined,
+  capture: (signal, onLimit) => captureMicrophone(signal, onLimit, diagnose, sessionStream),
+  transcribe, reply, synthesize, play,
   state: setState, update: renderTurn,
 });
 setState("ready");
 
+function disableSession(message = "") {
+  if (sessionController) turn.cancelRecording();
+  sessionController?.abort();
+  sessionController = sessionStream = undefined;
+  session.checked = false;
+  session.disabled = !["ready", "error"].includes(status.dataset.state);
+  sessionStatus.textContent = message;
+  talk.disabled = false;
+}
+
+session.checked = false;
+session.addEventListener("change", async () => {
+  if (!session.checked) return disableSession();
+  sessionController = new AbortController();
+  const { signal } = sessionController;
+  talk.disabled = true;
+  sessionStatus.textContent = "Opening microphone…";
+  try {
+    const stream = await openMicrophone(signal);
+    signal.throwIfAborted();
+    sessionStream = stream;
+    const track = stream.getAudioTracks()[0];
+    if (track.readyState !== "live") throw new Error("Microphone disconnected");
+    track.addEventListener("ended", () => disableSession("Microphone disconnected"), { signal });
+    function update() {
+      if (track.muted) turn.cancelRecording();
+      talk.disabled = track.muted;
+      sessionStatus.textContent = track.muted ? "Microphone muted" :
+        "Microphone on. Wait for the device indicator before the first turn. Uncheck to turn off.";
+    }
+    track.addEventListener("mute", update, { signal });
+    track.addEventListener("unmute", update, { signal });
+    update();
+  } catch (error) {
+    if (!signal.aborted) disableSession(error.message);
+  }
+});
+
 function pointerKey(event) { return `pointer:${event.pointerId}`; }
 talk.addEventListener("pointerdown", event => {
-  if (!event.isPrimary || event.button !== 0) return;
+  if (talk.disabled || !event.isPrimary || event.button !== 0) return;
   event.preventDefault();
   talk.focus({ preventScroll: true });
   if (turn.press(pointerKey(event))) talk.setPointerCapture(event.pointerId);
@@ -147,7 +206,7 @@ talk.addEventListener("lostpointercapture", event => turn.cancelRecording(pointe
 
 function isTalkKey(key) { return key === " " || key === "Enter"; }
 talk.addEventListener("keydown", event => {
-  if (!isTalkKey(event.key)) return;
+  if (talk.disabled || !isTalkKey(event.key)) return;
   event.preventDefault();
   if (!event.repeat) turn.press(`key:${event.key}`);
 });
@@ -156,6 +215,12 @@ window.addEventListener("keyup", event => {
 });
 window.addEventListener("blur", () => turn.cancelRecording());
 document.addEventListener("visibilitychange", () => {
-  if (document.hidden) turn.cancelRecording();
+  if (document.hidden) {
+    turn.cancelRecording();
+    disableSession();
+  }
 });
-window.addEventListener("pagehide", () => turn.cancel());
+window.addEventListener("pagehide", () => {
+  turn.cancel();
+  disableSession();
+});

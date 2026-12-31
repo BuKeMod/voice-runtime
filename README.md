@@ -40,7 +40,7 @@ python3 --version                 # Homebrew Python 3.12 (project minimum 3.11)
 node --version                    # Node.js 24
 ffmpeg -version
 
-git clone --branch phase-2-assistant --single-branch https://github.com/BuKeMod/voice-runtime.git
+git clone --branch main --single-branch https://github.com/BuKeMod/voice-runtime.git
 cd voice-runtime
 python3 scripts/prepare.py
 python3 scripts/build-runtime.py build
@@ -54,15 +54,17 @@ When the server logs its listening address, open [http://127.0.0.1:8080/](http:/
 
 ## Push-to-talk assistant
 
-Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/) in a browser with AudioWorklet support. Grant microphone access, hold the mic button or focus it and hold Space, speak Thai, then release to send. The browser converts the recording to 16 kHz mono signed 16-bit PCM WAV. It sends the WAV to STT, submits the transcript to the local mock, and sends the mock reply to TTS.
+Open [http://127.0.0.1:8080/](http://127.0.0.1:8080/) in a browser with AudioWorklet support. Grant microphone access, hold the mic button or focus it and hold Space, wait through **Preparing** until **Recording** appears, speak Thai, then release to send. Preparing buffers audio for 1,500 ms by default. Override the cue with `/?readinessDelayMs=1000` (0–29,999 ms). Intermittent missed speech remains a known limitation.
 
-The page shows the transcript, deterministic reply, and elapsed time for transcription, reply and synthesis. Timings include the local HTTP exchange. The mic stays locked through processing and playback. Use **Skip audio** to finish early, or the audio controls if the browser blocks autoplay. Recordings stop at 30 seconds. The most recent 12 turns live in the tab. Reloading clears them.
+**Keep microphone on between turns** is optional. It keeps the device open without buffering or sending idle audio. Uncheck it to close the microphone. Hiding the tab or leaving the page also ends the session. The browser converts the recording to 16 kHz mono signed 16-bit PCM WAV. It sends the WAV to STT, submits the transcript to the local mock, and sends the mock reply to TTS.
+
+The page shows the transcript, deterministic reply, and elapsed time for transcription, reply and synthesis. Timings include the local HTTP exchange. New recordings stay locked through processing and playback. Use **Skip audio** to finish early, or the audio controls if the browser blocks autoplay. Recordings stop at 30 seconds. The most recent 12 turns live in the tab. Reloading clears them.
 
 ### Manual browser acceptance checklist
 
 Use a physical microphone and speakers or headphones on localhost. The automated checks below use a synthetic fixture.
 
-- [ ] Grant access and hold to record a short Thai utterance. Release and confirm that the microphone indicator goes out before the transcript and reply appear.
+- [ ] With session reuse off, grant access and hold to record a short Thai utterance. Release and confirm that the microphone indicator goes out before the transcript and reply appear.
 - [ ] Repeat with the Space key while the microphone button has focus. Check that a second press during processing, playback or paused audio starts no recording.
 - [ ] Hear the reply. If playback is blocked, use Play or Skip audio and verify that another turn is possible.
 - [ ] Release while the permission prompt is open. Grant permission and verify that the recording is discarded, the mic indicator goes out, and no turn is sent. Deny permission separately and verify that an error appears.

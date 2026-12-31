@@ -2,8 +2,8 @@ export class VoiceTurn {
   #active = null;
   #nextId = 0;
 
-  constructor({ capture, transcribe, reply, synthesize, play, state, update, now = () => performance.now() }) {
-    Object.assign(this, { capture, transcribe, reply, synthesize, play, state, update, now });
+  constructor({ capture, transcribe, reply, synthesize, play, state, update, readinessDelayMs = 1500, now = () => performance.now() }) {
+    Object.assign(this, { capture, transcribe, reply, synthesize, play, state, update, readinessDelayMs, now });
   }
 
   press(key) {
@@ -28,7 +28,13 @@ export class VoiceTurn {
       });
       turn.abort.signal.throwIfAborted();
       turn.phase = "recording";
-      this.state("recording");
+      // Delay only the cue. The live buffer already belongs to this press.
+      if (this.readinessDelayMs > 0) {
+        this.state("preparing");
+        turn.cue = setTimeout(() => this.state("recording"), this.readinessDelayMs);
+      } else {
+        this.state("recording");
+      }
     } catch (error) {
       this.#complete(turn, turn.abort.signal.aborted ? null : error);
     }
@@ -40,6 +46,7 @@ export class VoiceTurn {
     if (turn.phase === "opening") {
       this.cancelRecording();
     } else if (turn.phase === "recording") {
+      clearTimeout(turn.cue);
       turn.phase = "processing";
       this.state("encoding");
       void this.#process(turn);
@@ -54,6 +61,7 @@ export class VoiceTurn {
       turn.abort.abort();
       this.state("closing");
     } else if (turn.phase === "recording") {
+      clearTimeout(turn.cue);
       turn.abort.abort();
       this.#complete(turn, null);
     }

@@ -2,15 +2,40 @@
 
 The Phase 1 HTTP runtime lives in `runtime/`. The original command-line prototypes remain available for fixture checks. The Go and Rust hosts call the same in-process C bridge, which uses tinyasr's static library for STT and the CPU build of ONNX Runtime for Capy. Both hosts accept the same files and produce the same formats. See [BENCHMARK.md](BENCHMARK.md) for the decision and [PLAN.md](PLAN.md) for the approval gate.
 
-## Phase 2
+## Phase 2 — PASS with Known Limitation
 
-**Manual acceptance pending on macOS ARM64.** Use the `phase-2-assistant` branch for the [Apple Silicon setup](README.md#macos-arm64-setup-for-manual-acceptance), [manual browser checklist](README.md#manual-browser-acceptance-checklist), and [latency, CPU and RAM instructions](README.md#measure-a-manual-session). Capture the commit, device and browser versions, checklist outcomes, and measurements. Physical microphone input and audible speaker output remain unverified. Phase 2 awaits those results before any merge to `main` or Phase 3 work.
+The project owner accepted the microphone limitation for Phase 2. Phase 3 requires separate approval.
+
+**Manual macOS ARM64 acceptance, before the readiness workaround.** Physical microphone input and audible playback were verified. The user perceived an immediate response after release. Three successful browser turns produced these processing times in milliseconds.
+
+| Stage | Turn 1 | Turn 2 | Turn 3 | Mean |
+| --- | ---: | ---: | ---: | ---: |
+| STT | 135 | 239 | 188 | 187.3 |
+| Mock LLM | 5 | 5 | 5 | 5 |
+| TTS | 14 | 19 | 18 | 17 |
+| Combined | 154 | 263 | 211 | 209.3 |
+
+Idle RSS was 87,328 KiB for Rust and 92,704 KiB for Node.js (175.8 MiB combined). Both reported 0.0% idle CPU. Exact browser version, manual peak resource use and audible end-to-end latency were not measured. Physical effectiveness of the later 1,500 ms cue remains unverified.
+
+**Separate automated macOS ARM64 HTTP run.** On an Apple M3 (Mac15,12), one warm-up and five localhost turns using the 4.95 s fixture returned the expected Thai text and WAV replies. Median STT, mock reply and TTS times were 751.69, 0.90 and 23.83 ms respectively. This path bypassed the browser, microphone, readiness delay and playback. After warm-up, settled idle RSS was 105.22 MiB for Rust and 192.47 MiB for Node.js with 0.0% CPU each. Highest observed active readings were 84.7% CPU and 118.45 MiB for Rust, 0.1% and 192.55 MiB for Node.js. One-second sampling plus a final snapshot can miss peaks.
+
+**Known Phase 2 limitation.** Intermittent physical capture failures persisted with microphone session reuse. The root cause remains unresolved. Earlier trials passed 2/5 immediate speech, 4/5 natural speech, 1/5 short utterances and 0/3 silence. Waiting for the OS indicator helped.
+
+**Temporary workaround.** Hold through Preparing and speak when Recording appears. After the live, unmuted track and first buffered frames pass the existing checks, the UI waits 1,500 ms. Audio during Preparing counts toward the 30-second limit. Release sends the buffered turn, including initial samples. Cancellation discards it. Override the cue delay with `/?readinessDelayMs=1000` (integer milliseconds from 0 through 29999, zero disables the delay). Invalid values use the default.
+
+**Keep microphone on between turns** remains optional. Only the stream stays open between presses. Uncheck to stop it. Hiding the tab, leaving the page or losing the device also ends the session.
+
+Digital silence returned empty text in all four local checks, including after speech. The UI shows “No speech was recognized” for empty text. Physical silence trial outcomes remain unexplained. Optional `/?diagnostics=1` logs aggregate capture statistics and STT outcomes without audio or transcript text.
+
+On macOS ARM64 with Node.js 24.22.1, the parent CommonJS scope caused startup to fail at the first import in `g2p.js`. Run `python3 scripts/prepare.py` once for existing caches. It writes `.phase0/capy/docs/vendor/makham-g2p/package.json` even on cache hits. Include that file when copying or archiving the assets.
+
+The source tree and a temporary extracted runtime archive under CommonJS parents passed `python3 scripts/smoke-runtime.py` on 2026-12-31. Both served localhost, returned the expected Thai transcript and synthesized non-silent 24 kHz mono WAV audio from the mock reply. The extracted check used `DYLD_LIBRARY_PATH` pointing to its bundled ONNX Runtime library directory.
 
 The same binary serves the [push-to-talk UI](README.md#push-to-talk-assistant) at `/`. The browser captures bounded mono audio with an AudioWorklet, resamples it to 16 kHz, and runs a turn through transcription, mock reply and speech on the local server. The replaceable reply provider is defined in `runtime/src/assistant.rs`. The assistant router is composed with the standalone voice runtime in the binary.
 
 Use `node runtime/tests/browser.mjs` to check WAV encoding, release during permission, turn serialization, and the playback lock. Use `python3 scripts/build-runtime.py test` for Rust API tests and `python3 scripts/smoke-runtime.py` for the full assistant model path. The [manual acceptance checklist](README.md#manual-browser-acceptance-checklist) covers real microphone and speaker behavior.
 
-Phase 2 verification on Linux passed nine Rust tests, five Node.js tests, the real-model localhost smoke test, formatting and Clippy. Headless Chromium used the pinned speech fixture as a synthetic microphone. It recorded and uploaded a WAV, displayed the transcript and reply with all three timings, played the synthesized audio through the browser media element, and kept the microphone closed during playback. Physical input, audible speaker output, and permission or autoplay behavior on other browsers remain manual checks.
+Final macOS checks passed nine Rust tests, nine Node.js tests and the real-model smoke test. Earlier Phase 2 verification on Linux passed nine Rust tests, five Node.js tests, the real-model localhost smoke test, formatting and Clippy. Headless Chromium used the pinned speech fixture as a synthetic microphone. It recorded and uploaded a WAV, displayed the transcript and reply with all three timings, played the synthesized audio through the browser media element, and kept the microphone closed during playback. Permission and autoplay behavior on other browsers remain manual checks.
 
 ## Phase 1
 

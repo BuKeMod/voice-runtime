@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import shutil
 import signal
 import struct
 import subprocess
@@ -15,7 +16,7 @@ import urllib.error
 import urllib.request
 import wave
 
-from prepare import ROOT, WORK
+from prepare import G2P, ROOT, WORK
 
 WINDOWS = platform.system() == "Windows"
 BINARY = ROOT / "runtime/target/release" / ("voice-runtime.exe" if WINDOWS else "voice-runtime")
@@ -83,10 +84,25 @@ def child_exit(pid):
         else:
             raise AssertionError("Node.js is still running")
 
+def check_relocated_frontend(parent):
+    (parent / "package.json").write_text('{"type":"commonjs"}', encoding="utf-8")
+    capy = parent / "extracted/capy"
+    shutil.copytree(WORK / "capy" / G2P, capy / G2P)
+    (capy / "docs/model").mkdir()
+    shutil.copyfile(WORK / "capy/docs/model/vocab.json", capy / "docs/model/vocab.json")
+    result = subprocess.run(
+        [os.environ.get("VOICE_NODE", "node"), ROOT / "scripts/thai-g2p.mjs",
+         "--server", capy / "docs"],
+        input=b"", stdout=subprocess.PIPE, check=True, timeout=30,
+    )
+    assert json.loads(result.stdout) == {"ready": True}
+
+
 def main():
     env = {**os.environ, "VOICE_BIND": "127.0.0.1:0", "VOICE_ASSETS": str(WORK),
            "VOICE_G2P_SCRIPT": str(ROOT / "scripts/thai-g2p.mjs"), "RUST_LOG": "info"}
     with tempfile.TemporaryDirectory(dir=WORK) as temp:
+        check_relocated_frontend(Path(temp))
         log_path = Path(temp) / "runtime.log"
         frontend_pid = Path(temp) / "frontend.pid"
         frontend_probe = Path(temp) / "frontend.mjs"

@@ -47,7 +47,7 @@ async fn serves_assistant_assets_and_deterministic_replies() {
                 .starts_with(mime)
         );
         assert!(
-            !to_bytes(response.into_body(), 8192)
+            !to_bytes(response.into_body(), 16 * 1024)
                 .await
                 .unwrap()
                 .is_empty()
