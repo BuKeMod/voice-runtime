@@ -72,4 +72,13 @@ Phase 2 is approved after the Phase 1 gate. Serve an embedded, same-origin HTML,
 - **Limits.** Four sockets, 3,204 bytes per inbound message, 1 KiB JSON, 1,600 samples per block except one final short block. Buffer at most 10 pending input blocks, 8 pending synthesis chunks, 32 KiB browser upload backlog and 5 s scheduled playback. Keep existing provider queue (4 waiting by default). Idle 60 s, input gap 5 s, capture wall limit 45 s, socket write 2 s, playback acknowledgement 10 s. Use configured request deadline (default 30 s) per STT job and whole synthesis. Reject overload, never retry audio.
 - **3.2 Recognition (complete).** Pinned tinyasr streams commit, replacement and partial words. Its C API lacks raw Silero activity. Expose last voiced 40 ms frame in the runtime build only. Endpoint after 800 ms consecutive unvoiced audio following speech.
 - **3.3 Output (complete).** Use the verified Capy callback per native step and opt-in browser playback. Cancel locally immediately and discard late output.
-- **3.4 Validation (PASS).** All four [native targets](https://github.com/BuKeMod/voice-runtime/actions/runs/52958734976) passed. Synthetic browser trials passed. See [manual acceptance, timing caveats and technical debt](HANDOFF.md#phase-3-realtime-voice).
+- **3.4 Validation (PASS).** All four [native targets](https://github.com/BuKeMod/voice-runtime/actions/runs/52958734976) passed. Synthetic browser trials passed. See [manual acceptance and timing caveats](HANDOFF.md#phase-3-realtime-voice).
+
+## Phase 3.5 Continuous Conversation
+
+**PASS. Phase 3.5 is closed.** The owner confirmed all 10 physical checks passed. Keep push-to-talk as the default and Start realtime as a single turn. Add an explicit continuous start and stop. Reuse the existing WebSocket, streaming providers and deterministic mock reply. Keep barge-in, wake words and real LLM integration out of scope.
+
+- Use one session with increasing turn IDs. Keep the microphone stream available, attach capture only after each start acknowledgement and stop uploading at finish or endpoint.
+- Wait for every scheduled playback source to end before acknowledging playback. Start once after the matching server completion. An empty final skips playback and resumes listening after completion under the same 30-second turn cap.
+- Stop on cancellation, connection failure, device loss, hidden tab or page exit. Release owned resources even when setup fails. Ignore stale callbacks and require a fresh user start after stopping.
+- Local lifecycle tests, real-model streaming and [physical acceptance](HANDOFF.md#phase-35-continuous-conversation) passed. The playback AudioContext cleanup issue on WebSocket construction failure is resolved.

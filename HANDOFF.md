@@ -1,5 +1,15 @@
 # Voice runtime handoff
 
+## Phase 3.5 Continuous Conversation
+
+**PASS. Phase 3.5 is closed.** The owner reported all 10 physical checks passed on 2026-12-31. Five consecutive hands-free turns completed with continuous audible playback and automatic listening restart after each reply. Silence handling, stopping during capture and playback, hidden-tab cleanup, push-to-talk and explicit-start realtime also passed.
+
+**AudioContext cleanup debt resolved.** The browser closes the playback AudioContext if WebSocket construction throws. The regression test reproduced the leak before the fix and passed afterward.
+
+On macOS ARM64, 17 Node tests passed across `runtime/tests/browser.mjs` and `runtime/tests/realtime.mjs`. Built with `RUSTUP_TOOLCHAIN=1.95.0 python3 scripts/build-runtime.py build`. The localhost `python3 scripts/smoke-runtime.py` run passed with real Thai STT, a mock reply, two Capy audio chunks, concurrent REST transcription and session reuse. Browser lifecycle tests used simulated audio and socket events. The smoke client acknowledges playback itself.
+
+Physical acceptance was qualitative. It does not measure end-to-end audible latency or rule out the intermittent capture failures documented in Phase 2.
+
 ## Phase 3 Realtime Voice
 
 **PASS. Phase 3 is closed.** The owner confirmed all 12 physical acceptance checks passed. Each completed turn returns to Ready and requires an explicit restart by design. [Protocol and defaults](PLAN.md#realtime-contract-and-milestones)
@@ -14,8 +24,6 @@ One local macOS ARM64 run with concurrent REST transcription measured 413 ms to 
 Headless Edge returned silence with the file-backed virtual microphone. A synthetic Web Audio stream verified the expected Thai final, short manual finish, playback lock and drain, cancellation, simulated permission denial, hidden-page cleanup and concurrent keyboard push-to-talk. Output was muted.
 
 **Physical acceptance (12/12).** The owner verified microphone startup, live partials, brief pauses, automatic endpoint detection, manual finish, silence, cancellation during capture and playback, five consecutive turns, hidden-page cleanup, push-to-talk compatibility and audible continuity. The earlier intermittent microphone failures and unexplained physical silence results remain documented below. These trials do not isolate the effect of the Preparing cue or measure end-to-end audible latency.
-
-**Technical debt.** In `runtime/web/realtime.mjs`, a synchronous exception from the WebSocket constructor can leave the playback AudioContext open. This was not reproduced on localhost. Close the context on that initialization failure in a future maintenance change.
 
 The Phase 1 HTTP runtime lives in `runtime/`. The original command-line prototypes remain available for fixture checks. The Go and Rust hosts call the same in-process C bridge, which uses tinyasr's static library for STT and the CPU build of ONNX Runtime for Capy. Both hosts accept the same files and produce the same formats. See [BENCHMARK.md](BENCHMARK.md) for the decision and [PLAN.md](PLAN.md) for the approval gate.
 

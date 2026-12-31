@@ -316,6 +316,33 @@ test("session UI releases the microphone on disable, hide, device loss and page 
     assert.equal(session.checked, false);
   }
   assert.equal(stops, 4);
+
+  // A permission grant after hiding must release the stream without starting.
+  let grant, socket, closed = 0;
+  location.href = "http://localhost/";
+  navigator.mediaDevices.getUserMedia = () => new Promise(resolve => { grant = resolve; });
+  globalThis.AudioContext = class {
+    async resume() {}
+    async close() { closed++; }
+  };
+  t.after(() => { delete globalThis.AudioContext; });
+  t.mock.method(globalThis, "WebSocket", function () {
+    socket = { close() { closed++; }, send: assert.fail };
+    return socket;
+  });
+  const continuous = controls.get("#continuous");
+  continuous.dispatchEvent(new Event("click"));
+  assert.ok(talk.disabled && continuous.disabled && controls.get("#live").disabled);
+  assert.equal(controls.get("#cancel-live").textContent, "Stop conversation");
+  const opening = socket.onmessage({ data: '{"type":"ready"}' });
+  document.hidden = true;
+  document.dispatchEvent(new Event("visibilitychange"));
+  grant({ getTracks: () => [track] });
+  await opening;
+  assert.equal(stops, 5);
+  assert.equal(closed, 2);
+  assert.equal(continuous.disabled, false);
+  assert.equal(controls.get("#cancel-live").hidden, true);
 });
 
 test("release sends buffered audio during Preparing, while cancellation discards it", async t => {

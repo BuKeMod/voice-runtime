@@ -3,6 +3,7 @@ import { MAX_RECORDING_SECONDS } from "./wav.mjs";
 import { captureMicrophone, openMicrophone } from "./capture.mjs";
 import { VoiceTurn } from "./turn.mjs";
 
+const continuous = document.querySelector("#continuous");
 const live = document.querySelector("#live");
 const cancelLive = document.querySelector("#cancel-live");
 let active;
@@ -40,7 +41,7 @@ const states = {
 function setState(phase, error) {
   const recording = phase === "recording" || phase === "preparing";
   const idle = phase === "ready" || phase === "error";
-  live.disabled = !idle || talk.disabled;
+  continuous.disabled = live.disabled = !idle || talk.disabled;
   session.disabled = !session.checked && !idle;
   talk.setAttribute("aria-pressed", String(recording));
   talk.setAttribute("aria-disabled", String(!idle && !recording && phase !== "opening"));
@@ -169,7 +170,7 @@ function disableSession(message = "") {
   session.disabled = !["ready", "error"].includes(status.dataset.state);
   sessionStatus.textContent = message;
   talk.disabled = false;
-  live.disabled = session.disabled;
+  continuous.disabled = live.disabled = session.disabled;
 }
 
 session.checked = false;
@@ -177,7 +178,7 @@ session.addEventListener("change", async () => {
   if (!session.checked) return disableSession();
   sessionController = new AbortController();
   const { signal } = sessionController;
-  live.disabled = talk.disabled = true;
+  continuous.disabled = live.disabled = talk.disabled = true;
   sessionStatus.textContent = "Opening microphone…";
   try {
     const stream = await openMicrophone(signal);
@@ -190,7 +191,7 @@ session.addEventListener("change", async () => {
       if (track.muted) turn.cancelRecording();
       if (!active) {
         talk.disabled = track.muted;
-        live.disabled = track.muted || !["ready", "error"].includes(status.dataset.state);
+        continuous.disabled = live.disabled = track.muted || !["ready", "error"].includes(status.dataset.state);
       }
       sessionStatus.textContent = track.muted ? "Microphone muted" :
         "Microphone on. Wait for the device indicator before the first turn. Uncheck to turn off.";
@@ -203,9 +204,13 @@ session.addEventListener("change", async () => {
   }
 });
 
-live.addEventListener("click", () => {
-  if (active) return active.finish();
-  talk.disabled = session.disabled = live.disabled = true;
+live.addEventListener("click", () => active ? active.finish() : startRealtime(false));
+continuous.addEventListener("click", () => startRealtime(true));
+
+function startRealtime(repeat) {
+  if (active || document.hidden) return;
+  cancelLive.textContent = repeat ? "Stop conversation" : "Cancel realtime";
+  talk.disabled = session.disabled = continuous.disabled = live.disabled = true;
   cancelLive.hidden = false;
   status.dataset.error = "false";
   status.textContent = "Connecting…";
@@ -218,7 +223,7 @@ live.addEventListener("click", () => {
   }
   try {
     active = realtime({
-      stream: sessionStream, delay: turn.readinessDelayMs, update: renderTurn, complete,
+      continuous: repeat, stream: sessionStream, delay: turn.readinessDelayMs, update: renderTurn, complete,
       status(message, listening) {
         status.textContent = message;
         live.textContent = listening ? "Finish turn" : "Start realtime";
@@ -226,7 +231,7 @@ live.addEventListener("click", () => {
       },
     });
   } catch (e) { complete(e.message); }
-});
+}
 cancelLive.addEventListener("click", () => active?.cancel());
 
 function pointerKey(event) { return `pointer:${event.pointerId}`; }
