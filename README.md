@@ -71,6 +71,12 @@ Use a physical microphone and speakers or headphones on localhost. The automated
 - [ ] Move focus away or hide the tab while recording and verify cancellation. Hold through the 30-second limit and verify that it stops and submits once.
 - [ ] Check that all three stage timings appear and that reloading clears the conversation.
 
+### Realtime voice
+
+Choose **Start realtime** on localhost and allow the microphone. Speak after **Preparing**. Draft text may change. Pause for 800 ms or choose **Finish turn**. The mock assistant replies once and plays the streamed audio. **Cancel realtime** stops capture or playback. Each browser turn uses a fresh connection. The [protocol and limits](PLAN.md#realtime-contract-and-milestones) also support sequential turns on one connection.
+
+For a physical check, try a short utterance, a brief pause, silence, permission denial and cancellation during playback. Confirm that input stays locked through the last audible sample, hiding the page releases the microphone and a new turn starts cleanly. Record browser, device, audible gaps and autoplay behavior separately from fixture timings.
+
 ### Measure a manual session
 
 Record the commit (`git rev-parse --short HEAD`), Mac model and chip, macOS version (`sw_vers`), and browser version. After one warm-up, speak the same short Thai phrase (for example, `สวัสดีครับ`) five times. Record the UI's **Transcription**, **Reply**, and **Speech** times in milliseconds for each turn and report each stage's median. These timings include local HTTP exchange. If you also time release to audible playback, report it separately as an approximate end-to-end measurement.

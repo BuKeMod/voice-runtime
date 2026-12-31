@@ -198,6 +198,11 @@ static int write_event(FILE *file, const char *event, int64_t start, int64_t *fi
     return fprintf(file, "%s\n", event) >= 0;
 }
 
+void *engine_stream_new(Engine *engine) {
+    char error[512] = {0};
+    return tinyasr_session_new(engine->asr, "th", NULL, 4, 1, error, sizeof(error));
+}
+
 static int run_stt_stream(Engine *engine, FILE *file, int64_t *first) {
     char error[512] = {0};
     int64_t start = now_ns();

@@ -1,10 +1,11 @@
 use std::{
-    ffi::{CString, c_char, c_int, c_void},
+    ffi::{CStr, CString, c_char, c_int, c_void},
     io::{BufRead, BufReader, Read, Write},
     path::Path,
     process::{Child, ChildStdin, ChildStdout, Command, Stdio},
     ptr::NonNull,
     slice,
+    sync::Arc,
 };
 
 use serde::Deserialize;
@@ -21,6 +22,12 @@ unsafe extern "C" {
     fn engine_new(mode: c_int) -> *mut c_void;
     fn engine_load(engine: *mut c_void, model: *const c_char, aux: *const c_char) -> c_int;
     fn engine_free(engine: *mut c_void);
+    fn engine_stream_new(engine: *mut c_void) -> *mut c_void;
+    fn tinyasr_session_push(session: *mut c_void, samples: *const f32, len: usize)
+    -> *const c_char;
+    fn tinyasr_session_finish(session: *mut c_void) -> *const c_char;
+    fn tinyasr_last_voice(session: *const c_void) -> i64;
+    fn tinyasr_session_free(session: *mut c_void);
     fn engine_transcribe(
         engine: *mut c_void,
         samples: *const f32,
@@ -86,22 +93,37 @@ unsafe extern "C" fn collect_text(context: *mut c_void, data: *const c_void, len
     1
 }
 
+#[derive(Default)]
+struct AudioOutput {
+    chunks: Option<tokio::sync::mpsc::Sender<Vec<f32>>>,
+    samples: Vec<f32>,
+    count: usize,
+}
+
 unsafe extern "C" fn collect_audio(
     context: *mut c_void,
     data: *const c_void,
     bytes: usize,
 ) -> c_int {
     // ONNX Runtime owns an aligned float tensor until this callback returns.
-    let output = unsafe { &mut *context.cast::<Vec<f32>>() };
+    let output = unsafe { &mut *context.cast::<AudioOutput>() };
     let len = bytes / size_of::<f32>();
-    if len > MAX_SPEECH_SAMPLES - output.len() || output.try_reserve(len).is_err() {
+    if len > MAX_SPEECH_SAMPLES - output.count || output.samples.try_reserve(len).is_err() {
         return 0;
     }
-    output.extend_from_slice(unsafe { slice::from_raw_parts(data.cast::<f32>(), len) });
+    let pcm = unsafe { slice::from_raw_parts(data.cast::<f32>(), len) };
+    if pcm.iter().any(|v| !v.is_finite()) {
+        return 0;
+    }
+    output.count += len;
+    output.samples.extend_from_slice(pcm);
+    if let Some(chunks) = &output.chunks {
+        return chunks.try_send(std::mem::take(&mut output.samples)).is_ok() as c_int;
+    }
     1
 }
 
-pub struct TinyAsr(Engine);
+pub struct TinyAsr(Arc<Engine>);
 
 impl TinyAsr {
     pub fn load(assets: &Path) -> Result<Self, String> {
@@ -110,18 +132,99 @@ impl TinyAsr {
             &assets.join("th-lo.tzf"),
             &assets.join("silero_vad.onnx"),
         )
-        .map(Self)
+        .map(|e| Self(Arc::new(e)))
     }
 }
 
-#[derive(Deserialize)]
+#[derive(Deserialize, Clone)]
 struct Word {
     text: String,
     #[serde(default)]
     join: bool,
 }
 
+#[derive(Deserialize)]
+#[serde(tag = "type", rename_all = "snake_case")]
+enum Change {
+    Commit { words: Vec<Word> },
+    Replace { words: Vec<Word> },
+    Partial { open: Vec<Word>, tail: Vec<Word> },
+    Eou,
+}
+
+fn append_words(text: &mut String, words: Vec<Word>) {
+    for word in words {
+        if !text.is_empty() && !word.join {
+            text.push(' ');
+        }
+        text.push_str(&word.text);
+    }
+}
+
+struct LiveAsr {
+    session: NonNull<c_void>,
+    _model: Arc<Engine>,
+    committed: String,
+    partial: Vec<Word>,
+}
+
+// The C session is exclusively owned and movable. Only the STT worker runs inference.
+// Drop frees the private session before releasing its reference to immutable ASR models.
+unsafe impl Send for LiveAsr {}
+impl Drop for LiveAsr {
+    fn drop(&mut self) {
+        unsafe { tinyasr_session_free(self.session.as_ptr()) }
+    }
+}
+impl crate::Recognition for LiveAsr {
+    fn step(&mut self, samples: &[f32]) -> Result<(String, usize), ProviderError> {
+        let session = self.session.as_ptr();
+        let raw = unsafe {
+            if samples.is_empty() {
+                tinyasr_session_finish(session)
+            } else {
+                tinyasr_session_push(session, samples.as_ptr(), samples.len())
+            }
+        };
+        if raw.is_null() {
+            return Err(ProviderError::failed("Streaming STT failed"));
+        }
+        let changes: Vec<Change> =
+            serde_json::from_slice(unsafe { CStr::from_ptr(raw) }.to_bytes())
+                .map_err(|_| ProviderError::failed("Invalid STT events"))?;
+        for change in changes {
+            match change {
+                Change::Commit { words } => append_words(&mut self.committed, words),
+                Change::Replace { words } => {
+                    self.committed.clear();
+                    append_words(&mut self.committed, words);
+                }
+                Change::Partial { mut open, tail } => {
+                    open.extend(tail);
+                    self.partial = open;
+                }
+                Change::Eou => {}
+            }
+        }
+        let mut text = self.committed.clone();
+        if !samples.is_empty() {
+            append_words(&mut text, self.partial.clone());
+        }
+        Ok((text, unsafe { tinyasr_last_voice(session) } as usize))
+    }
+}
+
 impl SttProvider for TinyAsr {
+    fn begin(&mut self) -> Result<Box<dyn crate::Recognition>, ProviderError> {
+        let session = NonNull::new(unsafe { engine_stream_new(self.0.0.as_ptr()) })
+            .ok_or_else(|| ProviderError::failed("Cannot create ASR session"))?;
+        Ok(Box::new(LiveAsr {
+            session,
+            _model: self.0.clone(),
+            committed: String::new(),
+            partial: Vec::new(),
+        }))
+    }
     fn transcribe(&mut self, samples: &[f32]) -> Result<String, ProviderError> {
         let mut output: Vec<u8> = Vec::new();
         let mut first = -1;
@@ -145,12 +248,7 @@ impl SttProvider for TinyAsr {
         {
             let words: Vec<Word> = serde_json::from_slice(line)
                 .map_err(|error| ProviderError::failed(error.to_string()))?;
-            for word in words {
-                if !transcription.is_empty() && !word.join {
-                    transcription.push(' ');
-                }
-                transcription.push_str(&word.text);
-            }
+            append_words(&mut transcription, words);
         }
         Ok(transcription)
     }
@@ -260,8 +358,27 @@ impl Capy {
 
 impl TtsProvider for Capy {
     fn synthesize(&mut self, text: &str) -> Result<Vec<f32>, ProviderError> {
+        self.generate(text, AudioOutput::default())
+    }
+    fn stream(
+        &mut self,
+        text: &str,
+        chunks: tokio::sync::mpsc::Sender<Vec<f32>>,
+    ) -> Result<(), ProviderError> {
+        self.generate(
+            text,
+            AudioOutput {
+                chunks: Some(chunks),
+                ..Default::default()
+            },
+        )
+        .map(|_| ())
+    }
+}
+impl Capy {
+    fn generate(&mut self, text: &str, mut output: AudioOutput) -> Result<Vec<f32>, ProviderError> {
         let mut ids = self.frontend.ids(text)?;
-        let mut output: Vec<f32> = Vec::new();
+
         let mut first = -1;
         let ok = unsafe {
             engine_synthesize(
@@ -269,15 +386,15 @@ impl TtsProvider for Capy {
                 ids.as_mut_ptr(),
                 ids.len(),
                 collect_audio,
-                (&mut output as *mut Vec<f32>).cast(),
+                (&mut output as *mut AudioOutput).cast(),
                 &mut first,
             )
         };
-        if ok == 0 || output.is_empty() || output.iter().any(|sample| !sample.is_finite()) {
+        if ok == 0 || output.count == 0 {
             return Err(ProviderError::failed(
                 "Capy inference failed or returned invalid PCM",
             ));
         }
-        Ok(output)
+        Ok(output.samples)
     }
 }

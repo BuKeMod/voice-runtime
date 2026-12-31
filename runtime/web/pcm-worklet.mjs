@@ -3,12 +3,14 @@ class MicrophoneCapture extends AudioWorkletProcessor {
     super();
     this.buffer = new Float32Array(processorOptions.maxFrames);
     this.length = 0;
+    this.block = processorOptions.block;
+    this.sent = 0;
     this.port.onmessage = () => this.finish(false);
   }
 
   finish(limit) {
     if (!this.buffer) return;
-    const samples = this.buffer.subarray(0, this.length);
+    const samples = this.buffer.subarray(this.sent, this.length);
     this.buffer = null;
     this.port.postMessage({ samples, limit }, [samples.buffer]);
   }
@@ -24,6 +26,11 @@ class MicrophoneCapture extends AudioWorkletProcessor {
       this.buffer[this.length++] = sum / channels.length;
     }
     if (first) this.port.postMessage({ ready: true });
+    if (this.block && this.length - this.sent >= this.block) {
+      const block = this.buffer.slice(this.sent, this.sent + this.block);
+      this.sent += this.block;
+      this.port.postMessage({ block }, [block.buffer]);
+    }
     if (this.length === this.buffer.length) this.finish(true);
     return this.buffer !== null;
   }

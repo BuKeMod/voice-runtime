@@ -21,6 +21,7 @@ const MAX_TEXT_CHARS: usize = 500;
 
 pub fn router(runtime: Arc<Runtime>) -> Router {
     Router::new()
+        .route("/v1/realtime", get(crate::realtime::upgrade))
         .route("/health", get(health))
         .route("/v1/models", get(models))
         .route("/v1/audio/transcriptions", post(transcriptions))
@@ -159,9 +160,10 @@ async fn transcribe(runtime: &Runtime, request: Request) -> Result<Response, Api
         audio::decode_wav(&file).map_err(|error| ApiError::invalid(error, Some("file")))?;
     let text = runtime
         .stt
-        .submit(samples)
+        .submit(crate::SttJob::File(samples))
         .await
-        .map_err(ApiError::submit)?;
+        .map_err(ApiError::submit)?
+        .text;
     if plain {
         Ok(text.into_response())
     } else {
@@ -234,7 +236,7 @@ async fn synthesize(runtime: &Runtime, request: Request) -> Result<Response, Api
     }
     let samples = runtime
         .tts
-        .submit(text.to_owned())
+        .submit(crate::TtsJob::File(text.to_owned()))
         .await
         .map_err(ApiError::submit)?;
     let bytes = audio::encode_speech(samples, format.1).map_err(ApiError::internal)?;

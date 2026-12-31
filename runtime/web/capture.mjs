@@ -31,7 +31,7 @@ async function waitForInput(track, signal) {
   if (track.readyState !== "live") throw new Error("Microphone disconnected");
 }
 
-export async function captureMicrophone(signal, onLimit, diagnose, sessionStream) {
+export async function captureMicrophone(signal, onLimit, diagnose, sessionStream, live) {
   if (!navigator.mediaDevices?.getUserMedia || !window.AudioContext || !window.AudioWorkletNode) {
     throw new Error("Microphone recording needs a supported browser on localhost or HTTPS");
   }
@@ -71,8 +71,9 @@ export async function captureMicrophone(signal, onLimit, diagnose, sessionStream
     await waitForInput(track, lifetime.signal);
     signal.throwIfAborted();
     track.addEventListener("ended", markReady, { signal: lifetime.signal });
+    if (live) track.addEventListener("ended", live.lost, { signal: lifetime.signal });
     node = new AudioWorkletNode(context, "microphone-capture", {
-      processorOptions: { maxFrames: Math.floor(context.sampleRate * MAX_RECORDING_SECONDS) },
+      processorOptions: { block: live ? Math.round(context.sampleRate / 10) : 0, maxFrames: Math.floor(context.sampleRate * MAX_RECORDING_SECONDS) },
     });
     const mute = context.createGain();
     mute.gain.value = 0;
@@ -80,6 +81,7 @@ export async function captureMicrophone(signal, onLimit, diagnose, sessionStream
     const result = new Promise(resolve => {
       node.port.onmessage = ({ data }) => {
         if (data.ready) return markReady();
+        if (data.block) return live.upload(data.block, context.sampleRate);
         if (data.limit) stopCapture();
         resolve(data.samples);
         if (data.limit) onLimit();
@@ -103,6 +105,10 @@ export async function captureMicrophone(signal, onLimit, diagnose, sessionStream
             }),
           ]);
           signal.throwIfAborted();
+          if (live) {
+            if (samples.length) live.upload(samples, context.sampleRate);
+            return;
+          }
           if (diagnose) {
             let peak = 0;
             let energy = 0;

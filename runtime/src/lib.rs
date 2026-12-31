@@ -3,6 +3,7 @@ mod audio;
 mod config;
 mod http;
 mod native;
+mod realtime;
 mod worker;
 
 use std::{sync::Arc, thread::JoinHandle};
@@ -30,28 +31,64 @@ impl ProviderError {
 }
 
 /// Consumes mono 16 kHz floating-point PCM on its dedicated worker.
+pub trait Recognition: Send {
+    /// An empty block flushes the session. Return replacement text and last voiced sample.
+    fn step(&mut self, samples: &[f32]) -> Result<(String, usize), ProviderError>;
+}
+
 pub trait SttProvider {
+    fn begin(&mut self) -> Result<Box<dyn Recognition>, ProviderError> {
+        Err(ProviderError::failed("Streaming STT unavailable"))
+    }
+
     fn transcribe(&mut self, samples: &[f32]) -> Result<String, ProviderError>;
 }
 
 /// Returns mono 24 kHz floating-point PCM on its dedicated worker.
 pub trait TtsProvider {
+    fn stream(
+        &mut self,
+        _text: &str,
+        _chunks: tokio::sync::mpsc::Sender<Vec<f32>>,
+    ) -> Result<(), ProviderError> {
+        Err(ProviderError::failed("Streaming TTS unavailable"))
+    }
+
     fn synthesize(&mut self, text: &str) -> Result<Vec<f32>, ProviderError>;
 }
 
+enum TtsJob {
+    File(String),
+    Live(String, tokio::sync::mpsc::Sender<Vec<f32>>),
+}
+
+enum SttJob {
+    File(Vec<f32>),
+    Live(Option<Box<dyn Recognition>>, Vec<f32>),
+}
+
+struct Transcript {
+    text: String,
+    last_voice: usize,
+    session: Option<Box<dyn Recognition>>,
+}
+
 struct Runtime {
-    stt: Worker<Vec<f32>, String>,
-    tts: Worker<String, Vec<f32>>,
+    stt: Worker<SttJob, Transcript>,
+    tts: Worker<TtsJob, Vec<f32>>,
     stt_admission: Semaphore,
     tts_admission: Semaphore,
     limits: Limits,
+    sessions: Arc<Semaphore>,
+    shutdown: tokio::sync::watch::Receiver<()>,
 }
 
-pub struct Workers([JoinHandle<()>; 2]);
+pub struct Workers([JoinHandle<()>; 2], tokio::sync::watch::Sender<()>);
 
 impl Workers {
     /// Call after the server and any router clones have released their senders.
     pub async fn join(self) -> Result<(), String> {
+        let _ = self.1.send(());
         tokio::task::spawn_blocking(|| {
             let [stt, tts] = self.0;
             let stt = stt.join();
@@ -79,18 +116,40 @@ where
     if !(1..=64).contains(&limits.queue_capacity) {
         return Err("Queue capacity must be between 1 and 64".into());
     }
-    let (stt, stt_thread) = Worker::start(
-        "stt",
-        limits.queue_capacity,
-        stt,
-        |provider, samples: Vec<f32>| provider.transcribe(&samples),
-    )
-    .await?;
+    let (stt, stt_thread) =
+        Worker::start(
+            "stt",
+            limits.queue_capacity,
+            stt,
+            |provider, job| match job {
+                SttJob::File(samples) => Ok(Transcript {
+                    text: provider.transcribe(&samples)?,
+                    last_voice: 0,
+                    session: None,
+                }),
+                SttJob::Live(state, samples) => {
+                    let mut session = match state {
+                        Some(s) => s,
+                        None => provider.begin()?,
+                    };
+                    let (text, last_voice) = session.step(&samples)?;
+                    Ok(Transcript {
+                        text,
+                        last_voice,
+                        session: Some(session),
+                    })
+                }
+            },
+        )
+        .await?;
     let (tts, tts_thread) = match Worker::start(
         "tts",
         limits.queue_capacity,
         tts,
-        |provider, input: String| provider.synthesize(&input),
+        |provider, job| match job {
+            TtsJob::File(text) => provider.synthesize(&text),
+            TtsJob::Live(text, chunks) => provider.stream(&text, chunks).map(|()| Vec::new()),
+        },
     )
     .await
     {
@@ -101,15 +160,18 @@ where
             return Err(error);
         }
     };
+    let (stop, shutdown) = tokio::sync::watch::channel(());
     let admission = limits.queue_capacity + 1;
     Ok((
         http::router(Arc::new(Runtime {
             stt,
             tts,
             limits,
+            shutdown,
+            sessions: Arc::new(Semaphore::new(4)),
             stt_admission: Semaphore::new(admission),
             tts_admission: Semaphore::new(admission),
         })),
-        Workers([stt_thread, tts_thread]),
+        Workers([stt_thread, tts_thread], stop),
     ))
 }

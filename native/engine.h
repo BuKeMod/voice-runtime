@@ -12,6 +12,7 @@ enum { ENGINE_STT, ENGINE_TTS, ENGINE_STT_STREAM };
  * Transcription emits the same JSON Lines as the file CLI. Synthesis emits native float PCM. */
 typedef int (*EngineWrite)(void *context, const void *data, size_t length);
 Engine *engine_new(int mode);
+void *engine_stream_new(Engine *engine);
 int engine_transcribe(Engine *engine, const float *pcm, size_t count, EngineWrite write, void *context,
                       int64_t *first_output_ns);
 int engine_synthesize(Engine *engine, int64_t *ids, size_t count, EngineWrite write, void *context,

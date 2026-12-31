@@ -61,6 +61,10 @@ pub fn assistant_router(provider: impl LlmProvider + 'static) -> Router {
             get(|| async { script(include_str!("../web/turn.mjs")) }),
         )
         .route(
+            "/realtime.mjs",
+            get(|| async { script(include_str!("../web/realtime.mjs")) }),
+        )
+        .route(
             "/capture.mjs",
             get(|| async { script(include_str!("../web/capture.mjs")) }),
         )

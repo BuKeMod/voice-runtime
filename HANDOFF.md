@@ -1,10 +1,15 @@
 # Voice runtime handoff
 
+## Phase 3 Realtime Voice
+
+3.1 complete on macOS ARM64. The two focused Rust tests cover protocol bounds, origin handling, stale frames, invalid states, overload and cancellation. Use the installed Rust 1.95.0 toolchain (default 1.93.1 is too old). 3.2 complete. The 800 ms boundary test passed. Paced localhost speech produced nine revisions, automatic endpoint, expected Thai final and one reply. 3.3 complete. Capy delivered two ordered chunks and closed cleanly after playback acknowledgement. Browser packet and playback tests passed. 3.4 in progress. The local regression and real-model smoke checks passed. The native matrix and physical trials remain to verify. See [contract](PLAN.md#realtime-contract-and-milestones).
+
+
 The Phase 1 HTTP runtime lives in `runtime/`. The original command-line prototypes remain available for fixture checks. The Go and Rust hosts call the same in-process C bridge, which uses tinyasr's static library for STT and the CPU build of ONNX Runtime for Capy. Both hosts accept the same files and produce the same formats. See [BENCHMARK.md](BENCHMARK.md) for the decision and [PLAN.md](PLAN.md) for the approval gate.
 
 ## Phase 2 — PASS with Known Limitation
 
-The project owner accepted the microphone limitation for Phase 2. Phase 3 requires separate approval.
+The project owner accepted the microphone limitation for Phase 2. Phase 3 carries that limitation forward.
 
 **Manual macOS ARM64 acceptance, before the readiness workaround.** Physical microphone input and audible playback were verified. The user perceived an immediate response after release. Three successful browser turns produced these processing times in milliseconds.
 

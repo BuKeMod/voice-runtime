@@ -1,9 +1,9 @@
-name: Phase 1 Voice Runtime Core
+name: Voice Runtime Validation
 
 on:
   workflow_dispatch:
   push:
-    branches: [phase-1-validation]
+    branches: [phase-1-validation, phase-3-validation]
     paths-ignore: ['**.md', 'results/**']
 
 permissions:
@@ -56,6 +56,8 @@ jobs:
             choco install ffmpeg --yes --no-progress
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+      - name: Test browser controls and realtime playback
+        run: node --test runtime/tests/browser.mjs runtime/tests/realtime.mjs
       - name: Prepare verified models and fixtures
         run: python scripts/prepare.py
       - name: Verify native inference and HTTP core on Unix

@@ -149,6 +149,8 @@ def main():
                     assert wav.getnframes() > 2400 and any(wav.readframes(wav.getnframes()))
                 status, _, raw = request(base, "/v1/audio/speech", b"{}", "application/json")
                 assert status == 400 and json.loads(raw)["error"]["code"] == "invalid_request"
+                subprocess.run([env.get("VOICE_NODE", "node"), ROOT / "scripts/smoke-realtime.mjs",
+                                base, WORK / "fixtures/speech.f32", EXPECTED_TH], check=True, timeout=60)
                 with child_exit(int(frontend_pid.read_text())):
                     process.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGTERM)
                     assert process.wait(timeout=15) == 0
