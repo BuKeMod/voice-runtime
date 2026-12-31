@@ -35,6 +35,29 @@ ASSETS = {
     "docs/model/vocab.json": "73267ab4bc225cd5160cfeff49acd7c5e146cda685e119141ab9aca207618855",
 }
 G2P = "docs/vendor/makham-g2p/"
+MISAKI = "docs/vendor/misaki-js/"
+# US English only, verified against Git blob IDs in the pinned Capy tree.
+MISAKI_FILES = {
+    "LICENSE": "261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
+    "NOTICE": "074f7b90f6b59e21a2b847b80478a86585fc262e",
+    "THIRD_PARTY_NOTICES.md": "49c501fd331815960fa2ff7b07066d230830aceb",
+    "data/bart-us.bin": "08c2f914316ea8e1615fae62fd3c7769daac9e82",
+    "data/bart-us.json": "71e7d0dd1a3d23b56d098b2f99ba52a408871af0",
+    "data/spacy-tokenizer.json": "c3fa14a4cd961d9888ead76da4c05d98f4c743f9",
+    "data/tagger.json": "ece3a53839ff6fd167fdd3dd4201cf1e7114a38e",
+    "data/us_gold.json": "8ef4bdc43cf8e29a8d259e674f3c3d60e1b0376b",
+    "data/us_silver.json": "121ba0c4a4ed40d284a58f9fd1fcaa2003613df0",
+    "licenses/spacy.txt": "6cb7810c6ee4ca32c79e68b9f39fbbce2183243a",
+    "src/bart.js": "1d2197ce3573ab2a13bcac8f303ca087f7461fff",
+    "src/g2p.js": "c89072b25c0efaba8368bdfdfc964c635196e0ea",
+    "src/index.js": "700c9cfdc93ba4d2402dcbf6b038b3ba6c246a35",
+    "src/lexicon.js": "0a06110924da0787f0ab5fd981c6a18496fa31f5",
+    "src/node.js": "1bd323578202193cea94b3f45825f92d6e23111f",
+    "src/normalize.js": "26205a2589746e0d7c4f911798d328b4280708ef",
+    "src/num2words-en.js": "9b7174d4505abb6fdc08cbf9506313d5fc1c6177",
+    "src/tagger.js": "0cbc53f99a42d2ef273adb29c05dae3e67b490aa",
+    "src/tokenizer.js": "2cc8a62507a3efc8663c4a73e61426fa9339b09a"
+}
 CAPY_TEXT = ["LICENSE", "NOTICE.md", "THIRD_PARTY_LICENSES/CC-BY-4.0.txt"] + [
     G2P + name for name in ("LICENSE", "g2p.js", "dict.json", "tokenizer.js", "normalizer.js")
 ]
@@ -101,6 +124,9 @@ def main():
         else:
             jobs.append((f"https://raw.githubusercontent.com/redeian/capy-nano-tts/{CAPY}/{path}",
                          WORK / "capy" / path, digest))
+    for filename, blob in MISAKI_FILES.items():
+        jobs.append((f"https://raw.githubusercontent.com/redeian/capy-nano-tts/{CAPY}/{MISAKI}{filename}",
+                     WORK / "capy" / MISAKI / filename, blob, True))
     for path in CAPY_TEXT:
         jobs.append((f"https://raw.githubusercontent.com/redeian/capy-nano-tts/{CAPY}/{path}",
                      WORK / "capy" / path))
@@ -114,7 +140,8 @@ def main():
         list(executor.map(lambda args: fetch(*args), jobs))
 
     # Keep the upstream ES modules independent of any enclosing Node package.
-    (WORK / "capy" / G2P / "package.json").write_text('{"type":"module"}\n', encoding="utf-8")
+    for frontend in (G2P, MISAKI):
+        (WORK / "capy" / frontend / "package.json").write_text('{"type":"module"}\n', encoding="utf-8")
 
     for path in ("th-lo.tzf", "silero_vad.onnx"):
         with gzip.open(WORK / f"{path}.gz", "rb") as source, (WORK / path).open("wb") as target:

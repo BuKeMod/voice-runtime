@@ -18,7 +18,7 @@ import urllib.error
 import urllib.request
 import wave
 
-from prepare import G2P, ROOT, WORK
+from prepare import G2P, MISAKI, MISAKI_FILES, ROOT, WORK, matches
 
 WINDOWS = platform.system() == "Windows"
 BINARY = ROOT / "runtime/target/release" / ("voice-runtime.exe" if WINDOWS else "voice-runtime")
@@ -89,15 +89,29 @@ def child_exit(pid):
 def check_relocated_frontend(parent):
     (parent / "package.json").write_text('{"type":"commonjs"}', encoding="utf-8")
     capy = parent / "extracted/capy"
-    shutil.copytree(WORK / "capy" / G2P, capy / G2P)
+    for frontend in (G2P, MISAKI):
+        shutil.copytree(WORK / "capy" / frontend, capy / frontend)
+    for name, digest in MISAKI_FILES.items():
+        assert matches(capy / MISAKI / name, digest, git_blob=True), name
+    script = parent / "extracted/thai-g2p.mjs"
+    shutil.copyfile(ROOT / "scripts/thai-g2p.mjs", script)
+    cases = ["สวัสดีครับ", "hello world", "สวัสดีครับhello world", "A" * 501,
+             "W " * 240, "unsupported 🚫", "hello world"]
     (capy / "docs/model").mkdir()
     shutil.copyfile(WORK / "capy/docs/model/vocab.json", capy / "docs/model/vocab.json")
     result = subprocess.run(
-        [os.environ.get("VOICE_NODE", "node"), ROOT / "scripts/thai-g2p.mjs",
-         "--server", capy / "docs"],
-        input=b"", stdout=subprocess.PIPE, check=True, timeout=30,
+        [os.environ.get("VOICE_NODE", "node"), script, "--server", capy / "docs"],
+        input="".join(json.dumps(t) + "\n" for t in cases).encode(),
+        stdout=subprocess.PIPE, check=True, timeout=30,
     )
-    assert json.loads(result.stdout) == {"ready": True}
+    ready, *responses = map(json.loads, result.stdout.splitlines())
+    assert ready == {"ready": True}
+    thai, english, mixed, long_text, long_ids, unsupported, again = (r["ids"] for r in responses)
+    assert english == again and english[0] == english[-1] == 0
+    vocab = json.loads((capy / "docs/model/vocab.json").read_text(encoding="utf-8"))
+    assert english[1:-1] == [vocab[c] for c in "həlˈO wˈɜɹld"]
+    assert mixed == thai[:-1] + [vocab[" "]] + english[1:]
+    assert long_text is long_ids is unsupported is None
 
 
 def check_streaming(env, log_path):
@@ -120,7 +134,7 @@ def check_streaming(env, log_path):
             self.send_response(200)
             self.send_header("Content-Type", "text/event-stream")
             self.end_headers()
-            for text, reason in [("สวัสดีครับวันนี้อากาศดีมาก!", None), (" ขอบคุณครับ", "stop")]:
+            for text, reason in [("Hello, welcome to the demo!", None), (" ทดสอบ", None), ("APIครับ", "stop")]:
                 event = {"choices": [{"index": 0, "delta": {"content": text}, "finish_reason": reason}]}
                 self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
             self.wfile.write(b"data: [DONE]\n\n")
@@ -196,13 +210,13 @@ def main():
                 reply = json.dumps({"transcript": json.loads(raw)["text"]}).encode()
                 status, _, raw = request(base, "/v1/assistant/reply", reply, "application/json")
                 assert (status, json.loads(raw)["text"]) == (200, "ได้รับข้อความแล้วครับ")
-                speech = json.dumps({"model": "capy-nano-tts", "voice": "clean_male",
-                                     "input": json.loads(raw)["text"]}).encode()
-                status, content_type, raw = request(base, "/v1/audio/speech", speech, "application/json")
-                assert (status, content_type) == (200, "audio/wav"), (status, content_type)
-                with wave.open(io.BytesIO(raw), "rb") as wav:
-                    assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, 2, 24000)
-                    assert wav.getnframes() > 2400 and any(wav.readframes(wav.getnframes()))
+                for text in [json.loads(raw)["text"], "Hello, how are you?", "ทดสอบ API ครับ"]:
+                    speech = json.dumps({"model": "capy-nano-tts", "voice": "clean_male", "input": text}).encode()
+                    status, content_type, wav_bytes = request(base, "/v1/audio/speech", speech, "application/json")
+                    assert (status, content_type) == (200, "audio/wav"), (status, content_type)
+                    with wave.open(io.BytesIO(wav_bytes), "rb") as wav:
+                        assert (wav.getnchannels(), wav.getsampwidth(), wav.getframerate()) == (1, 2, 24000)
+                        assert wav.getnframes() > 2400 and any(wav.readframes(wav.getnframes()))
                 status, _, raw = request(base, "/v1/audio/speech", b"{}", "application/json")
                 assert status == 400 and json.loads(raw)["error"]["code"] == "invalid_request"
                 subprocess.run([env.get("VOICE_NODE", "node"), ROOT / "scripts/smoke-realtime.mjs",

@@ -278,7 +278,7 @@ impl Phonemizer {
     fn start(node: &Path, script: &Path, capy: &Path) -> Result<Self, String> {
         let mut child = phonemizer_command(node, script, capy)
             .spawn()
-            .map_err(|e| format!("Could not start the Thai text frontend: {e}"))?;
+            .map_err(|e| format!("Could not start the speech frontend: {e}"))?;
         let input = child.stdin.take().expect("piped child stdin");
         let output = BufReader::new(child.stdout.take().expect("piped child stdout"));
         let mut frontend = Self {
@@ -288,7 +288,7 @@ impl Phonemizer {
         };
         let ready: Ready = frontend.read()?;
         if !ready.ready {
-            return Err("Thai text frontend did not initialize".into());
+            return Err("speech frontend did not initialize".into());
         }
         Ok(frontend)
     }
@@ -298,11 +298,14 @@ impl Phonemizer {
         (&mut self.output)
             .take(8192)
             .read_until(b'\n', &mut line)
-            .map_err(|e| format!("Thai frontend response could not be read: {e}"))?;
+            .map_err(|e| format!("Speech frontend response could not be read: {e}"))?;
         if line.last() != Some(&b'\n') {
-            return Err("Thai frontend closed its output or returned an oversized response".into());
+            return Err(
+                "Speech frontend closed its output or returned an oversized response".into(),
+            );
         }
-        serde_json::from_slice(&line).map_err(|e| format!("Malformed Thai frontend response: {e}"))
+        serde_json::from_slice(&line)
+            .map_err(|e| format!("Malformed Speech frontend response: {e}"))
     }
 
     fn ids(&mut self, input: &str) -> Result<Vec<i64>, ProviderError> {
@@ -314,7 +317,7 @@ impl Phonemizer {
             .map_err(|e| ProviderError::failed(e.to_string()))?;
         let reply: Phonemes = self.read().map_err(ProviderError::failed)?;
         let ids = reply.ids.ok_or(ProviderError::InvalidInput(
-            "Input could not be phonemized as Thai",
+            "Input could not be phonemized as Thai or English",
         ))?;
         if !(3..=MAX_PHONEMES).contains(&ids.len()) {
             return Err(ProviderError::InvalidInput(
@@ -326,7 +329,7 @@ impl Phonemizer {
             || ids.iter().any(|id| !(0..178).contains(id))
         {
             return Err(ProviderError::failed(
-                "Thai frontend produced invalid Capy IDs",
+                "Speech frontend produced invalid Capy IDs",
             ));
         }
         Ok(ids)

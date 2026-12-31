@@ -200,10 +200,13 @@ async fn speech(
 pub(crate) fn valid_speech(text: &str) -> bool {
     let thai = |ch: char| ('\u{0e01}'..='\u{0e5b}').contains(&ch);
     text.chars().count() <= MAX_TEXT_CHARS
-        && text.chars().any(thai)
-        && text
-            .chars()
-            .all(|ch| thai(ch) || ch.is_ascii_digit() || ch.is_whitespace())
+        && text.chars().any(|ch| thai(ch) || ch.is_ascii_alphabetic())
+        && text.chars().all(|ch| {
+            thai(ch)
+                || ch.is_ascii_alphanumeric()
+                || ch.is_whitespace()
+                || ".,!?;:'’\"()-–—…".contains(ch)
+        })
 }
 
 async fn synthesize(runtime: &Runtime, request: Request) -> Result<Response, ApiError> {
@@ -233,7 +236,7 @@ async fn synthesize(runtime: &Runtime, request: Request) -> Result<Response, Api
     let text = request.input.trim();
     if !valid_speech(text) {
         return Err(ApiError::invalid(
-            "Input must contain Thai text and be at most 500 characters",
+            "Use up to 500 characters of Thai or English text",
             Some("input"),
         ));
     }

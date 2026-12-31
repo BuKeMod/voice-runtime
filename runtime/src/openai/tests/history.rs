@@ -252,7 +252,7 @@ async fn exercise_sessions() {
 }
 
 const FIRST: &str = "สวัสดีครับวันนี้อากาศดีมาก!";
-const TAIL: &str = " ขอบคุณครับ";
+const TAIL: &str = " Thank you ขอบคุณครับ";
 
 struct Timed(OpenAi, mpsc::Sender<Instant>);
 impl LlmProvider for Timed {
@@ -383,7 +383,7 @@ async fn streaming(real: bool) {
     }
     peer.expect("audio_end").await;
     peer.played().await;
-    for scenario in ["mixed", "cancel", "malformed", "unbroken"] {
+    for scenario in ["unsupported", "cancel", "malformed", "unbroken"] {
         peer.begin(2, true).await;
         let call = rx.recv().await.unwrap();
         assert_eq!(
@@ -392,11 +392,11 @@ async fn streaming(real: bool) {
         );
         let (tx, body) = pipe();
         call.reply.send(response(SSE, body)).unwrap();
-        if scenario == "mixed" {
-            tx.send(format!("{}{STOP}{DONE}", delta("ภาษาไทย API")).into())
+        if scenario == "unsupported" {
+            tx.send(format!("{}{STOP}{DONE}", delta("ภาษาไทย 🚫")).into())
                 .await
                 .unwrap();
-            assert_eq!(peer.expect("reply_delta").await["text"], "ภาษาไทย API");
+            assert_eq!(peer.expect("reply_delta").await["text"], "ภาษาไทย 🚫");
             peer.expect("error").await;
             if real {
                 break;

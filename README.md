@@ -14,7 +14,7 @@ python3 scripts/build-runtime.py build
 ./runtime/target/release/voice-runtime
 ```
 
-On Windows run `runtime\target\release\voice-runtime.exe`. The setup downloads the same pinned models and CPU ONNX Runtime as Phase 0.1, verifies their digests and leaves them under `.phase0/`. The Linux and macOS builds link to the prepared ONNX Runtime library directory. The Windows build copies its DLLs beside the executable. Build again after relocating the Unix workspace, or configure the loader to find the matching library. The HTTP server and Thai frontend work offline after preparation.
+On Windows run `runtime\target\release\voice-runtime.exe`. The setup downloads the same pinned models and CPU ONNX Runtime as Phase 0.1, verifies their digests and leaves them under `.phase0/`. The Linux and macOS builds link to the prepared ONNX Runtime library directory. The Windows build copies its DLLs beside the executable. Build again after relocating the Unix workspace, or configure the loader to find the matching library. The HTTP server and Thai/English speech frontend work offline after preparation. Re-run `python3 scripts/prepare.py` after upgrading to 4.5A.1 to install the pinned misaki-js US assets and notices.
 
 The default address is `127.0.0.1:8080`. The server has no built-in authentication. Keep the default loopback binding for direct use.
 
@@ -104,9 +104,9 @@ Let it sample for five idle seconds and through the five turns, then stop sampli
 | `GET /v1/models` | None | OpenAI-shaped model list containing `tinyasr-th-lo` and `capy-nano-tts` |
 | `POST /v1/audio/transcriptions` | Multipart `file` and `model=tinyasr-th-lo`. Optional `language=th` and `response_format=json\|text` | `{"text":"..."}` by default or UTF-8 plain text |
 | `POST /v1/assistant/reply` | JSON with a non-empty `transcript` of up to 4,000 characters | `{"text":"..."}` containing a deterministic Thai mock reply |
-| `POST /v1/audio/speech` | JSON `model=capy-nano-tts`, `voice=clean_male` and Thai `input`. Optional `response_format=wav\|pcm` and `speed=1` | Mono 24 kHz signed 16-bit PCM as WAV by default, or raw little-endian PCM |
+| `POST /v1/audio/speech` | JSON `model=capy-nano-tts`, `voice=clean_male` and Thai, English or mixed `input`. Optional `response_format=wav\|pcm` and `speed=1` | Mono 24 kHz signed 16-bit PCM as WAV by default, or raw little-endian PCM |
 
-Transcription accepts mono 16 kHz signed 16-bit PCM WAV up to 30 seconds. Speech accepts up to 500 characters of Thai text with spaces and digits, and limits the resulting phoneme sequence to 512 IDs. The offline dictionary frontend supports Thai. Inputs outside its model vocabulary receive a JSON error. Requests that supply unsupported parameters, languages, voices or codecs produce an error. These endpoints return complete results for each HTTP request.
+Transcription accepts mono 16 kHz signed 16-bit PCM WAV up to 30 seconds. Speech accepts up to 500 characters of Thai and English (ASCII letters, digits, whitespace and common punctuation), and limits the resulting phoneme sequence to 512 IDs. The existing Node process handles Thai and US English locally. Transcription remains Thai-only. Inputs outside its model vocabulary receive a JSON error. Requests that supply unsupported parameters, languages, voices or codecs produce an error. These endpoints return complete results for each HTTP request.
 
 ```sh
 curl http://127.0.0.1:8080/v1/models
@@ -131,7 +131,7 @@ Set environment variables before starting the server.
 | `VOICE_BIND` | `127.0.0.1:8080` | IP address and port |
 | `VOICE_ASSETS` | `.phase0` | Root of the prepared assets |
 | `VOICE_NODE` | `node` | Node.js executable used for the persistent Thai frontend |
-| `VOICE_G2P_SCRIPT` | `scripts/thai-g2p.mjs` | Local Thai frontend script |
+| `VOICE_G2P_SCRIPT` | `scripts/thai-g2p.mjs` | Local Thai and English frontend script |
 | `VOICE_QUEUE_CAPACITY` | `4` | Queued requests per provider, in addition to one active job. Range 1–64 |
 | `VOICE_MAX_BODY_BYTES` | `2097152` | Maximum body size per audio request. Range 1,024–8,388,608 |
 | `VOICE_REQUEST_TIMEOUT_SECS` | `30` | Deadline covering request body, queue and response. Range 1–300 seconds |

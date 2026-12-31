@@ -209,7 +209,7 @@ async fn rejects_invalid_inputs_and_enforces_limits_with_json_errors() {
             "body_too_large",
         ),
         (
-            speech_with(json!({"model":"capy-nano-tts","input":"hello","voice":"clean_male"})),
+            speech_with(json!({"model":"capy-nano-tts","input":"こんにちは","voice":"clean_male"})),
             StatusCode::BAD_REQUEST,
             "invalid_request",
         ),
