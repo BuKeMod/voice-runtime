@@ -2,16 +2,20 @@
 
 ## Phase 3 Realtime Voice
 
-**Ready for review on `phase-3-validation`.** Implementation and automated validation are complete. No merge. [Protocol and defaults](PLAN.md#realtime-contract-and-milestones)
+**PASS. Phase 3 is closed.** The owner confirmed all 12 physical acceptance checks passed. Each completed turn returns to Ready and requires an explicit restart by design. [Protocol and defaults](PLAN.md#realtime-contract-and-milestones)
 
 - **3.1** The bounded WebSocket path shares the REST workers. Tests cover origin and admission checks, malformed input, cancellation, expiry, turn isolation and shutdown.
 - **3.2** A runtime-only copy of pinned tinyasr exposes Silero frame timing. The paced Thai fixture produced partial revisions and the expected final. A 300 ms pause allowed speech to resume. Sustained silence ended the turn.
 - **3.3** The mock reply yielded two Capy chunks. A gated provider test proved delivery before synthesis completed. Withholding playback acknowledgement produced a timeout and successful reuse of the session.
 - **3.4** [CI on `15e8279`](https://github.com/BuKeMod/voice-runtime/actions/runs/52958734976) passed Linux x86-64, Linux ARM64, macOS ARM64 and Windows x86-64 with 14 Rust tests, 11 Node tests, native fixtures and the localhost REST and streaming smoke checks. The earlier Windows run failed printing a Unicode arrow after its checks. The success message now uses ASCII.
 
-One local macOS ARM64 run with concurrent REST transcription measured 413 ms to first partial, 122 ms maximum pending audio wait, 652 ms from fixture end to endpoint, 575 ms from endpoint to final and 6,188 ms from turn start to first PCM. These are single-run measurements, excluding speaker latency.
+One local macOS ARM64 run with concurrent REST transcription measured 413 ms to first partial, 122 ms maximum pending audio wait, 652 ms from fixture end to endpoint, 575 ms from endpoint to final and 6,188 ms from the start acknowledgement to first PCM. The client sent the first 100 ms block immediately. Endpoint delay uses the nominal fixture end. Queue wait excludes provider queue time. These are single-run measurements, excluding speaker latency.
 
-Headless Edge returned silence with the file-backed virtual microphone. A synthetic Web Audio stream verified the expected Thai final, short manual finish, playback lock and drain, cancellation, simulated permission denial, hidden-page cleanup and concurrent keyboard push-to-talk. Output was muted. Physical capture, permission prompts, autoplay and audible continuity still need the [device check](README.md#realtime-voice). Carry forward the Phase 2 limitations below. Stop for owner review.
+Headless Edge returned silence with the file-backed virtual microphone. A synthetic Web Audio stream verified the expected Thai final, short manual finish, playback lock and drain, cancellation, simulated permission denial, hidden-page cleanup and concurrent keyboard push-to-talk. Output was muted.
+
+**Physical acceptance (12/12).** The owner verified microphone startup, live partials, brief pauses, automatic endpoint detection, manual finish, silence, cancellation during capture and playback, five consecutive turns, hidden-page cleanup, push-to-talk compatibility and audible continuity. The earlier intermittent microphone failures and unexplained physical silence results remain documented below. These trials do not isolate the effect of the Preparing cue or measure end-to-end audible latency.
+
+**Technical debt.** In `runtime/web/realtime.mjs`, a synchronous exception from the WebSocket constructor can leave the playback AudioContext open. This was not reproduced on localhost. Close the context on that initialization failure in a future maintenance change.
 
 The Phase 1 HTTP runtime lives in `runtime/`. The original command-line prototypes remain available for fixture checks. The Go and Rust hosts call the same in-process C bridge, which uses tinyasr's static library for STT and the CPU build of ONNX Runtime for Capy. Both hosts accept the same files and produce the same formats. See [BENCHMARK.md](BENCHMARK.md) for the decision and [PLAN.md](PLAN.md) for the approval gate.
 

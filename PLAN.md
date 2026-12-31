@@ -42,7 +42,7 @@ Phase 2 is approved after the Phase 1 gate. Serve an embedded, same-origin HTML,
 
 ## Phase 3 Realtime Voice
 
-**Approved from `60296a5`. Milestones 3.1–3.4 implemented. Ready for owner review.** Phase 2 stays closed. Keep every REST contract and the default push-to-talk flow unchanged. Add an opt-in, half-duplex browser mode with explicit start per turn and automatic speech endpoint detection. Keep the deterministic mock LLM. Exclude continuous listening, voice interruption during playback, session persistence and external services.
+**PASS. Phase 3 is closed.** The owner passed all 12 physical acceptance checks and confirmed that each completed turn requires an explicit restart. Phase 2 stays closed. Keep every REST contract and the default push-to-talk flow unchanged. Add an opt-in, half-duplex browser mode with explicit start per turn and automatic speech endpoint detection. Keep the deterministic mock LLM. Exclude continuous listening, voice interruption during playback, session persistence and external services.
 
 ### Turn flow
 
@@ -72,4 +72,4 @@ Phase 2 is approved after the Phase 1 gate. Serve an embedded, same-origin HTML,
 - **Limits.** Four sockets, 3,204 bytes per inbound message, 1 KiB JSON, 1,600 samples per block except one final short block. Buffer at most 10 pending input blocks, 8 pending synthesis chunks, 32 KiB browser upload backlog and 5 s scheduled playback. Keep existing provider queue (4 waiting by default). Idle 60 s, input gap 5 s, capture wall limit 45 s, socket write 2 s, playback acknowledgement 10 s. Use configured request deadline (default 30 s) per STT job and whole synthesis. Reject overload, never retry audio.
 - **3.2 Recognition (complete).** Pinned tinyasr streams commit, replacement and partial words. Its C API lacks raw Silero activity. Expose last voiced 40 ms frame in the runtime build only. Endpoint after 800 ms consecutive unvoiced audio following speech.
 - **3.3 Output (complete).** Use the verified Capy callback per native step and opt-in browser playback. Cancel locally immediately and discard late output.
-- **3.4 Validation (automated checks passed).** All four [native targets](https://github.com/BuKeMod/voice-runtime/actions/runs/52958734976) passed. Synthetic browser trials passed. Physical microphone, permission prompts, autoplay and audible continuity remain unverified. See [results](HANDOFF.md#phase-3-realtime-voice). Stop for review.
+- **3.4 Validation (PASS).** All four [native targets](https://github.com/BuKeMod/voice-runtime/actions/runs/52958734976) passed. Synthetic browser trials passed. See [manual acceptance, timing caveats and technical debt](HANDOFF.md#phase-3-realtime-voice).
