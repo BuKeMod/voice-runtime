@@ -1,5 +1,57 @@
 # Voice runtime handoff
 
+## Phase 4.5A — Integration readiness
+
+**Local verification passed on macOS ARM64. Hosted matrix pending.** Unmerged changes from `d79305d`. The public repository needs a remote candidate branch for the existing [Voice Runtime Validation workflow](.github/workflows/phase-1.yml). The owner approved publication on `phase-4-5a-validation` only. No real LLM calls or model downloads. Stop before real-provider acceptance or Phase 5.
+
+### Review and evidence
+
+- Reviewed provider configuration, request/response handling, SSE limits, shutdown, socket ownership, playback and history. A stalled loopback REST generation previously held SIGTERM past the 8 s smoke cutoff. The server now signals pending assistant requests and realtime sessions before graceful drain. The same smoke passed after rebuilding. The chunker now preserves the Thai abbreviation mark in `ฯลฯ` for the pinned normalizer.
+- Rust 1.95 release tests with `--locked --offline -- --include-ignored` passed 31 tests including real Capy. Node passed 18 tests. Local native relocation validation and `python3 scripts/smoke-runtime.py` passed. The smoke uses real Thai STT and Capy with both default mock and loopback Chat Completions SSE. It ignores ambient LLM settings. Tests cover isolated sessions, stale acknowledgements, cancellation, bounded queues, provider errors and redaction. The gated synthetic STT fixture measured 0.177 ms to first parsed text and 14.869 ms to first PCM from final transcript receipt in one run. The fixture withheld completion until PCM arrived. These timings exclude real model inference and physical playback.
+- Pinned [Capy source](https://github.com/redeian/capy-nano-tts/tree/4414c7c32663fb6df4f8bdc202207979560b32ef) uses the v0.2.5 INT8_MIN export (`4e7fd0e3…`, full SHA-256 matched `scripts/prepare.py`). Its [NOTICE](https://github.com/redeian/capy-nano-tts/blob/4414c7c32663fb6df4f8bdc202207979560b32ef/NOTICE.md#L28) describes misaki-js 0.2.0 for English spans. The newer v0.3 browser demo is a different model. The pinned native CLI with clean_male and 15 manually supplied IDs including boundaries for `həlˈO wˈɜɹld.` produced 26,700 finite samples, peak 0.339. This proves phoneme acceptance only. Local `scripts/thai-g2p.mjs` returned null IDs for mixed Thai/English. The runtime validates Thai speech before synthesis and packages only the Thai frontend. English quality, pronunciation and code-switching remain unverified. English G2P integration is deferred. No English assets or fallback added.
+- ICU4X 2.1.2 uses only `compiled_data` with dictionary and grapheme segmentation. Four extra locked crates, no system ICU or network lookup. A temporary macOS ARM64 release comparison with the same build settings measured 11,698,096 bytes with segmentation versus 7,811,072 with the dictionary/grapheme fallback removed (about 3.71 MiB difference). This is an estimate, not a package size for other targets. Locked Cargo trees resolved for Linux x64/ARM64, macOS ARM64 and Windows x64. Hosted builds and smoke remain unverified.
+
+### Launch reference for later owner-approved acceptance
+
+Run from the repository root in Bash with local speech assets prepared. These commands are documentation only. Start one runtime at a time and open [the local assistant](http://127.0.0.1:8080/). Stop with Ctrl+C. For the default mock:
+
+```bash
+RUSTUP_TOOLCHAIN=1.95.0 python3 scripts/build-runtime.py build
+VOICE_BIND=127.0.0.1:8080 VOICE_LLM_PROVIDER=mock ./runtime/target/release/voice-runtime
+```
+
+For local Ollama, use a trusted local installation and an already installed local model. In a separate terminal, if the server is not already running, use `OLLAMA_HOST=127.0.0.1:11434 ollama serve`. Do not use a cloud-backed model. In the runtime terminal run:
+
+```bash
+ollama list
+(
+  read -r -p 'Exact installed local model tag: ' VOICE_LLM_MODEL
+  export VOICE_LLM_MODEL VOICE_BIND=127.0.0.1:8080
+  export VOICE_LLM_PROVIDER=openai VOICE_LLM_BASE_URL=http://127.0.0.1:11434/v1
+  export VOICE_LLM_ALLOW_EXTERNAL=false VOICE_LLM_STREAM=true
+  unset VOICE_LLM_API_KEY
+  exec ./runtime/target/release/voice-runtime
+)
+```
+
+For an approved cloud Chat Completions endpoint, enter the exact HTTPS API root including its version path (for example `https://api.openai.com/v1`), without `/chat/completions`. Enter a model supporting system messages, `max_tokens`, and the [4.2 response contract](PLAN.md#42--chat-completions-and-rest). Use synthetic input only. The service receives system instructions, final text and any prior completed session pairs. Keep the key out of shell history, logs and browser settings.
+
+```bash
+(
+  set +x
+  read -r -p 'Approved HTTPS API root: ' VOICE_LLM_BASE_URL
+  read -r -p 'Approved model ID: ' VOICE_LLM_MODEL
+  read -r -s -p 'Bearer key: ' VOICE_LLM_API_KEY
+  printf '\n'
+  export VOICE_LLM_BASE_URL VOICE_LLM_MODEL VOICE_LLM_API_KEY
+  export VOICE_BIND=127.0.0.1:8080 VOICE_LLM_PROVIDER=openai
+  export VOICE_LLM_ALLOW_EXTERNAL=true VOICE_LLM_STREAM=true
+  exec ./runtime/target/release/voice-runtime
+)
+```
+
+Use `VOICE_LLM_STREAM=false` for JSON-only providers. This defers audio until the complete response. Defaults are 256 output tokens, 500 reply characters, 80 characters per speech chunk and 5/30/15/120 s connect/first-text/idle/total budgets. Keep the runtime on loopback. Neither configuration has been tested with a real provider. Physical Thai intelligibility, playback gaps, five continuous turns, provider-specific format support and live TLS remain acceptance work.
+
 ## Phase 3.5 Continuous Conversation
 
 **PASS. Phase 3.5 is closed.** The owner reported all 10 physical checks passed on 2026-12-31. Five consecutive hands-free turns completed with continuous audible playback and automatic listening restart after each reply. Silence handling, stopping during capture and playback, hidden-tab cleanup, push-to-talk and explicit-start realtime also passed.

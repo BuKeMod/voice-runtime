@@ -140,3 +140,87 @@ async fn streaming_cancellation_admission_and_shutdown() {
     expect(&mut peers[0], "ready").await;
     assert!(next(&mut peers[0]).await.is_close());
 }
+
+#[tokio::test]
+async fn shared_provider_and_cancellation_before_reply() {
+    use axum::{
+        body::{Body, to_bytes},
+        http::Request,
+    };
+    use std::sync::Arc;
+    use tower::ServiceExt;
+    use voice_runtime::{LlmProvider, ReplyStream};
+
+    struct Fake(tokio::sync::mpsc::UnboundedSender<tokio::sync::oneshot::Receiver<()>>);
+    impl LlmProvider for Fake {
+        fn reply<'a>(&'a self, transcript: &'a str) -> ReplyStream<'a> {
+            if transcript == "rest" {
+                return Box::pin(futures_util::stream::iter([Ok("injected".into())]));
+            }
+            assert_eq!(transcript, "hello");
+            let (guard, dropped) = tokio::sync::oneshot::channel();
+            self.0.send(dropped).unwrap();
+            Box::pin(futures_util::stream::once(async move {
+                let _guard = guard;
+                std::future::pending().await
+            }))
+        }
+    }
+    let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
+    let provider: Arc<dyn LlmProvider> = Arc::new(Fake(tx));
+    let (app, workers) = voice_runtime::start_with_llm(
+        Limits::default(),
+        || Ok(Speech),
+        || Ok(Gated(mpsc::channel().1)),
+        provider.clone(),
+    )
+    .await
+    .unwrap();
+    let app = app.merge(voice_runtime::assistant_router(provider));
+    let response = app
+        .clone()
+        .oneshot(
+            Request::post("/v1/assistant/reply")
+                .header("content-type", "application/json")
+                .body(Body::from(r#"{"transcript":"rest"}"#))
+                .unwrap(),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        to_bytes(response.into_body(), 1024).await.unwrap(),
+        r#"{"text":"injected"}"#
+    );
+    let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let url = format!("ws://{}/v1/realtime", listener.local_addr().unwrap());
+    let server = tokio::spawn(async move { axum::serve(listener, app).await.unwrap() });
+    let (mut ws, _) = connect_async(url).await.unwrap();
+    expect(&mut ws, "ready").await;
+    control(&mut ws, "start", 1).await;
+    expect(&mut ws, "started").await;
+    ws.send(Message::binary(vec![1, 0, 0, 0, 0, 0]))
+        .await
+        .unwrap();
+    for kind in ["partial", "endpoint", "final"] {
+        expect(&mut ws, kind).await;
+    }
+    let dropped = timeout(Duration::from_secs(3), rx.recv())
+        .await
+        .unwrap()
+        .unwrap();
+    control(&mut ws, "cancel", 1).await;
+    expect(&mut ws, "cancelled").await;
+    assert!(
+        timeout(Duration::from_secs(3), dropped)
+            .await
+            .unwrap()
+            .is_err()
+    );
+    drop(ws);
+    server.abort();
+    let _ = server.await;
+    timeout(Duration::from_secs(3), workers.join())
+        .await
+        .unwrap()
+        .unwrap();
+}

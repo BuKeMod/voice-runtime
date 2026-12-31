@@ -63,7 +63,7 @@ test("socket construction failure closes the playback context", t => {
 });
 
 function browser(t, continuous = true) {
-  const sent = [], sources = [], ports = [], results = [];
+  const sent = [], sources = [], ports = [], results = [], previews = [];
   const track = new EventTarget();
   let socket, contexts = 0;
   Object.assign(track, { readyState: "live", stop() { this.readyState = "ended"; } });
@@ -100,12 +100,12 @@ function browser(t, continuous = true) {
     createGain() { return { ...node, gain: {} }; }
     createBuffer() { return { duration: 1, getChannelData: () => new Float32Array(1600) }; }
     createBufferSource() {
-      const source = { ...node, start() {}, stop() {} };
+      const source = { ...node, start() {}, stop() { this.stopped = true; } };
       sources.push(source);
       return source;
     }
   };
-  const client = realtime({ continuous, status() {}, update() {}, complete: e => results.push(e) });
+  const client = realtime({ continuous, status() {}, update(card) { if (card.reply) previews.push(card.reply); }, complete: e => results.push(e) });
   t.after(() => {
     client.cancel();
     assert.equal(contexts, 0);
@@ -124,13 +124,16 @@ function browser(t, continuous = true) {
     await event("endpoint");
     upload();
     await event("final", 1, "hello");
+    for (const part of ["o", "k"]) {
+      await event("reply_delta", 1, part);
+      await socket.onmessage({ data: packet(new Float32Array(1600), 16000, 1) });
+    }
     await event("reply", 1, "ok");
-    for (let i = 0; i < 2; i++) await socket.onmessage({ data: packet(new Float32Array(1600), 16000, 1) });
     upload();
     assert.equal(sent.length, 2);
     assert.ok(sent[1] instanceof ArrayBuffer);
   }
-  return { client, event, speak, sent, sources, ports, track, results, socket };
+  return { client, event, speak, sent, sources, ports, track, results, socket, previews };
 }
 
 test("continuous waits for every source and done, ignores duplicates and stale uploads", async t => {
@@ -149,11 +152,11 @@ test("continuous waits for every source and done, ignores duplicates and stale u
   await event("started", 2);
   ports[0].onmessage({ data: { block: new Float32Array(1600) } });
   assert.equal(ports.length, 2);
-  assert.deepEqual(sent.slice(3), [{ type: "start", turn: 2 }]);
+  assert.deepEqual(sent.slice(3), [{ type: "start", stream: true, turn: 2 }]);
   await event("endpoint", 2);
   await event("final", 2);
   await event("done", 2);
-  assert.deepEqual(sent.at(-1), { type: "start", turn: 3 });
+  assert.deepEqual(sent.at(-1), { type: "start", stream: true, turn: 3 });
 });
 
 for (const reason of ["stop", "disconnect", "device loss"]) {
@@ -175,5 +178,22 @@ test("explicit realtime completes after one silent turn", async t => {
   const { event, sent, results } = browser(t, false);
   for (const type of ["ready", "started", "endpoint", "final", "done"]) await event(type);
   assert.deepEqual(results, ["No speech detected"]);
-  assert.deepEqual(sent, [{ type: "start", turn: 1 }]);
+  assert.deepEqual(sent, [{ type: "start", stream: true, turn: 1 }]);
+});
+
+test("partial streaming failure stops playback and ignores stale text and audio", async t => {
+  const { event, previews, sources, socket, sent, results } = browser(t);
+  for (const type of ["ready", "started", "endpoint"]) await event(type);
+  await event("final", 1, "hello");
+  await event("reply_delta", 1, "สวัสดี");
+  await socket.onmessage({ data: packet(new Float32Array(1600), 16000, 1) });
+  await event("reply_delta", 1, "ครับ");
+  await event("error");
+  await event("reply_delta", 1, "late");
+  await socket.onmessage({ data: packet(new Float32Array(1600), 16000, 1) });
+  assert.deepEqual(previews, ["สวัสดี", "สวัสดีครับ"]);
+  assert.equal(sources.length, 1);
+  assert.equal(sources[0].stopped, true);
+  assert.equal(results.length, 1);
+  assert.equal(sent.some(m => m.type === "played"), false);
 });

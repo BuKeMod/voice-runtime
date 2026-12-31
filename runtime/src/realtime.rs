@@ -1,3 +1,4 @@
+use crate::{ConversationPair, audio::OUTPUT_RATE};
 use crate::{
     Runtime,
     audio::{INPUT_RATE, MAX_AUDIO_SECS},
@@ -10,6 +11,7 @@ use axum::{
     http::{HeaderMap, StatusCode, header},
     response::Response,
 };
+use futures_util::StreamExt;
 use serde::Deserialize;
 use serde_json::{Value, json};
 use std::{collections::VecDeque, sync::Arc, time::Duration};
@@ -71,8 +73,10 @@ enum Action {
 struct Control {
     r#type: Action,
     turn: u32,
+    stream: Option<bool>,
 }
 enum Input {
+    StreamStart,
     Control(Action),
     Audio(Vec<f32>),
 }
@@ -98,7 +102,12 @@ fn parse(msg: Message) -> ResultOf<(u32, Input)> {
     match msg {
         Message::Text(s) if s.len() <= 1024 => {
             let c: Control = serde_json::from_str(&s).map_err(|_| End::Invalid)?;
-            Ok((c.turn, Input::Control(c.r#type)))
+            match (c.r#type, c.stream) {
+                (Action::Start, Some(true)) => Ok((c.turn, Input::StreamStart)),
+                (Action::Start, _) => Ok((c.turn, Input::Control(Action::Start))),
+                (action, None) => Ok((c.turn, Input::Control(action))),
+                _ => Err(End::Invalid),
+            }
         }
         Message::Binary(data) if (6..=3204).contains(&data.len()) && data.len() % 2 == 0 => {
             let id = u32::from_le_bytes(data[..4].try_into().unwrap());
@@ -133,26 +142,49 @@ async fn receive(ws: &mut WebSocket, deadline: Instant) -> ResultOf<(u32, Input)
     }
 }
 
+fn commit(history: &mut VecDeque<ConversationPair>, pair: ConversationPair) {
+    const MAX_PAIRS: usize = 6;
+    const MAX_BYTES: usize = 8 * 1024;
+    history.push_back(pair);
+    let mut bytes: usize = history
+        .iter()
+        .map(|p| p.user.len() + p.assistant.len())
+        .sum();
+    while history.len() > MAX_PAIRS || bytes > MAX_BYTES {
+        let oldest = history.pop_front().unwrap();
+        bytes -= oldest.user.len() + oldest.assistant.len();
+    }
+}
+
 async fn session(ws: &mut WebSocket, runtime: &Runtime) -> ResultOf<()> {
     event(ws, json!({"type":"ready"})).await?;
+    let mut history = VecDeque::new();
     let mut last = 0;
     loop {
         let idle = Instant::now() + Duration::from_secs(60);
-        let id = loop {
+        let (id, incremental) = loop {
             let (id, input) = receive(ws, idle).await?;
             if id > 0 && id <= last {
                 continue;
             }
-            if id == 0 || !matches!(input, Input::Control(Action::Start)) {
+            if id == 0 || !matches!(input, Input::Control(Action::Start) | Input::StreamStart) {
                 return Err(End::Invalid);
             }
-            break id;
+            break (id, matches!(input, Input::StreamStart));
         };
         last = id;
         event(ws, json!({"type":"started","turn":id})).await?;
-        let outcome = Turn::new(id).run(ws, runtime).await;
+        let outcome = Turn::new(id)
+            .run(ws, runtime, history.make_contiguous(), incremental)
+            .await;
         let terminal = match outcome {
-            Ok(()) => json!({"type":"done","turn":id}),
+            Ok(pair) => {
+                event(ws, json!({"type":"done","turn":id})).await?;
+                if let Some(pair) = pair {
+                    commit(&mut history, pair);
+                }
+                continue;
+            }
             Err(End::Cancelled) => json!({"type":"cancelled","turn":id}),
             Err(End::Error(code)) => json!({"type":"error","turn":id,"code":code}),
             Err(End::Invalid) => {
@@ -172,6 +204,7 @@ struct Turn {
     finished: bool,
     deadline: Instant,
     gap: Instant,
+    playback_until: Instant,
 }
 impl Turn {
     fn new(id: u32) -> Self {
@@ -183,6 +216,7 @@ impl Turn {
             finished: false,
             deadline: now + Duration::from_secs(45),
             gap: now + GAP,
+            playback_until: now,
         }
     }
     fn accept(&mut self, id: u32, input: Input) -> ResultOf<()> {
@@ -218,16 +252,40 @@ impl Turn {
         let (id, input) = receive(ws, until).await?;
         self.accept(id, input)
     }
+    async fn send_pcm(&mut self, ws: &mut WebSocket, samples: Vec<f32>) -> ResultOf<()> {
+        let pcm = crate::audio::encode_speech(samples, false).map_err(|_| End::Error("audio"))?;
+        const SECOND: usize = OUTPUT_RATE as usize * 2;
+        for frame in pcm.chunks(SECOND) {
+            let duration = Duration::from_secs_f64(frame.len() as f64 / SECOND as f64);
+            let due = self.playback_until + duration - Duration::from_secs(3);
+            while Instant::now() < due {
+                tokio::select! {
+                    biased;
+                    read = self.read(ws) => read?,
+                    _ = tokio::time::sleep_until(due) => break,
+                }
+            }
+            if Instant::now() >= self.deadline {
+                return Err(End::Error("timeout"));
+            }
+            let mut data = self.id.to_le_bytes().to_vec();
+            data.extend(frame);
+            send(ws, Message::Binary(data.into())).await?;
+            self.playback_until = self.playback_until.max(Instant::now()) + duration;
+        }
+        Ok(())
+    }
+
     async fn speak(&mut self, ws: &mut WebSocket, runtime: &Runtime, text: String) -> ResultOf<()> {
         let (tx, mut rx) = tokio::sync::mpsc::channel(8);
         let job = runtime.tts.submit(crate::TtsJob::Live(text, tx));
         tokio::pin!(job);
-        self.deadline = Instant::now() + runtime.limits.request_timeout;
         let mut complete = false;
         let mut drained = false;
         let mut sent = false;
         while !complete || !drained {
             tokio::select! {
+                biased;
                 read = self.read(ws) => read?,
                 result = &mut job, if !complete => {
                     result.map_err(submit_error)?;
@@ -238,11 +296,7 @@ impl Turn {
                         drained = true;
                         continue;
                     };
-                    let pcm = crate::audio::encode_speech(samples, false)
-                        .map_err(|_| End::Error("audio"))?;
-                    let mut data = self.id.to_le_bytes().to_vec();
-                    data.extend(pcm);
-                    send(ws, Message::Binary(data.into())).await?;
+                    self.send_pcm(ws, samples).await?;
                     sent = true;
                 }
             }
@@ -250,6 +304,85 @@ impl Turn {
         if !sent {
             return Err(End::Error("audio"));
         }
+        Ok(())
+    }
+
+    async fn answer(
+        &mut self,
+        ws: &mut WebSocket,
+        runtime: &Runtime,
+        history: &[ConversationPair],
+        transcript: &str,
+        incremental: bool,
+    ) -> ResultOf<String> {
+        let total = Instant::now() + runtime.llm.total_timeout();
+        let mut budget = runtime.limits.request_timeout;
+        let mut stream = runtime.llm.reply_with_history(history, transcript);
+        let mut reply = String::new();
+        let mut offset = 0;
+        let mut spoken = false;
+        loop {
+            self.deadline = total;
+            let next = loop {
+                tokio::select! {
+                    biased;
+                    read = self.read(ws) => read?,
+                    next = stream.next() => break next,
+                }
+            };
+            let done = next.is_none();
+            if let Some(fragment) = next {
+                reply.push_str(&fragment.map_err(|error| {
+                    End::Error(match error {
+                        crate::ReplyError::Busy => "busy",
+                        crate::ReplyError::Timeout => "timeout",
+                        crate::ReplyError::Failed => "reply",
+                    })
+                })?);
+            }
+            if incremental {
+                while let Some(len) =
+                    crate::chunk::boundary(&reply[offset..], runtime.llm.chunk_chars(), done)
+                        .map_err(|_| End::Error("audio"))?
+                {
+                    let part = &reply[offset..offset + len];
+                    offset += len;
+                    event(ws, json!({"type":"reply_delta","turn":self.id,"text":part})).await?;
+                    let text = crate::chunk::spoken(part);
+                    if text.is_empty() {
+                        continue;
+                    }
+                    if !crate::http::valid_speech(&text) {
+                        return Err(End::Error("audio"));
+                    }
+                    let start = Instant::now();
+                    self.deadline = start + budget;
+                    if !done {
+                        self.deadline = self.deadline.min(total);
+                    }
+                    self.speak(ws, runtime, text).await?;
+                    budget = budget
+                        .checked_sub(start.elapsed())
+                        .ok_or(End::Error("timeout"))?;
+                    spoken = true;
+                }
+            }
+            if done {
+                break;
+            }
+        }
+        event(ws, json!({"type":"reply","turn":self.id,"text":reply})).await?;
+        if !incremental {
+            self.deadline = Instant::now() + budget;
+            self.speak(ws, runtime, reply.clone()).await?;
+        } else if !spoken {
+            return Err(End::Error("audio"));
+        }
+        self.finish_playback(ws).await?;
+        Ok(reply)
+    }
+
+    async fn finish_playback(&mut self, ws: &mut WebSocket) -> ResultOf<()> {
         event(ws, json!({"type":"audio_end","turn":self.id})).await?;
         let until = Instant::now() + Duration::from_secs(10);
         loop {
@@ -261,7 +394,13 @@ impl Turn {
         }
     }
 
-    async fn run(&mut self, ws: &mut WebSocket, runtime: &Runtime) -> ResultOf<()> {
+    async fn run(
+        &mut self,
+        ws: &mut WebSocket,
+        runtime: &Runtime,
+        history: &[ConversationPair],
+        incremental: bool,
+    ) -> ResultOf<Option<ConversationPair>> {
         let mut state = None;
         let mut processed = 0;
         let mut max_queue_ms = 0;
@@ -286,7 +425,7 @@ impl Turn {
                 .await?;
                 if processed == 0 {
                     event(ws, json!({"type":"final","turn":self.id,"text":""})).await?;
-                    return Ok(());
+                    return Ok(None);
                 }
             }
             processed += block.len();
@@ -308,15 +447,21 @@ impl Turn {
                     update.text
                 };
                 event(ws, json!({"type":"final","turn":self.id,"text":text})).await?;
-                if !text.trim().is_empty() {
-                    use crate::LlmProvider;
-                    let reply = crate::MockLlm
-                        .reply(&text)
-                        .map_err(|_| End::Error("reply"))?;
-                    event(ws, json!({"type":"reply","turn":self.id,"text":reply})).await?;
-                    self.speak(ws, runtime, reply).await?;
+                let transcript = text.trim();
+                if transcript.chars().count() > crate::assistant::MAX_TRANSCRIPT_CHARS {
+                    return Err(End::Error("reply"));
                 }
-                return Ok(());
+                if !transcript.is_empty() {
+                    self.finished = true;
+                    let reply = self
+                        .answer(ws, runtime, history, transcript, incremental)
+                        .await?;
+                    return Ok(Some(ConversationPair {
+                        user: transcript.to_owned(),
+                        assistant: reply,
+                    }));
+                }
+                return Ok(None);
             }
             if endpoint(processed, update.last_voice) {
                 self.finished = true;

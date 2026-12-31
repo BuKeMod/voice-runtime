@@ -3,7 +3,7 @@ import fs from "node:fs";
 import { setTimeout as sleep } from "node:timers/promises";
 import { packet } from "../runtime/web/realtime.mjs";
 
-const [base, fixture, expected] = process.argv.slice(2);
+const [base, fixture, expected, mode] = process.argv.slice(2);
 const bytes = fs.readFileSync(fixture);
 const samples = new Float32Array(bytes.buffer, bytes.byteOffset, bytes.length / 4);
 const url = base.replace(/^http/, "ws") + "/v1/realtime";
@@ -28,7 +28,8 @@ async function expect(type) {
 }
 async function start() {
   turn++;
-  send("start");
+  if (mode === "stream") socket.send(JSON.stringify({ type: "start", turn, stream: true }));
+  else send("start");
   await expect("started");
 }
 const silence = new Float32Array(1600);
@@ -90,11 +91,25 @@ assert.ok(timing.firstPartialMs < endpoint);
 send("finish"); // Race a manual finish against automatic endpoint.
 assert.equal((await expect("final")).text, expected);
 timing.finalAfterEndpointMs = elapsed() - endpoint;
-assert.equal((await expect("reply")).text, "ได้รับข้อความแล้วครับ");
+if (!mode) assert.equal((await expect("reply")).text, "ได้รับข้อความแล้วครับ");
+let preview = "", complete = false, phrases = 0;
 let chunks = 0, audible = false;
 for (;;) {
   const data = await receive();
   if (data.type === "audio_end") break;
+  if (mode && data.type === "reply_delta") {
+    assert.equal(data.turn, turn);
+    preview += data.text;
+    phrases++;
+    continue;
+  }
+  if (mode && data.type === "reply") {
+    assert.equal(data.text, preview);
+    assert.equal(phrases, 2);
+    complete = true;
+    continue;
+  }
+  if (mode) assert.ok(phrases && !complete);
   assert.ok(data instanceof ArrayBuffer);
   timing.firstAudioMs ??= elapsed();
   assert.equal(new DataView(data).getUint32(0, true), turn);
@@ -102,6 +117,7 @@ for (;;) {
   chunks++;
 }
 assert.ok(chunks > 1 && audible);
+if (mode) assert.ok(complete);
 send("played");
 await expect("done");
 await Promise.all([pacing, concurrent]);

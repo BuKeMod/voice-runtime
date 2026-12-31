@@ -4,7 +4,7 @@ use axum::{
 };
 use serde_json::{Value, json};
 use tower::ServiceExt;
-use voice_runtime::{LlmProvider, MockLlm, assistant_router};
+use voice_runtime::{LlmProvider, MockLlm, ReplyError, ReplyStream, assistant_router};
 
 fn reply(body: Value) -> Request<Body> {
     Request::post("/v1/assistant/reply")
@@ -73,12 +73,13 @@ async fn serves_assistant_assets_and_deterministic_replies() {
 async fn validates_reply_requests_and_accepts_a_replacement_provider() {
     struct Stub;
     impl LlmProvider for Stub {
-        fn reply(&self, transcript: &str) -> Result<String, String> {
-            if transcript == "fail" {
-                Err("private provider diagnostic".into())
+        fn reply<'a>(&'a self, transcript: &'a str) -> ReplyStream<'a> {
+            let result = if transcript == "fail" {
+                Err(ReplyError::Failed)
             } else {
-                Ok(format!("reply to {transcript}"))
-            }
+                Ok(transcript.into())
+            };
+            Box::pin(futures_util::stream::iter([Ok("reply to ".into()), result]))
         }
     }
     let router = assistant_router(Stub);
@@ -112,12 +113,36 @@ async fn validates_reply_requests_and_accepts_a_replacement_provider() {
         ),
         (
             json!({"transcript":"fail"}),
-            StatusCode::INTERNAL_SERVER_ERROR,
-            "inference_failed",
+            StatusCode::BAD_GATEWAY,
+            "reply_failed",
         ),
     ] {
         let error = body_json(router.clone(), reply(input), status).await;
         assert_eq!(error["error"]["code"], code);
         assert!(!error.to_string().contains("private provider diagnostic"));
+    }
+}
+
+#[test]
+fn openai_startup_fails_closed_without_logging_private_settings() {
+    for (opt_in, timeout, expected) in [
+        ("false", "5", "ALLOW_EXTERNAL"),
+        ("true", "0", "CONNECT_TIMEOUT_SECS"),
+    ] {
+        let output = std::process::Command::new(env!("CARGO_BIN_EXE_voice-runtime"))
+            .env("RUST_LOG", "trace")
+            .env("VOICE_LLM_PROVIDER", "openai")
+            .env("VOICE_LLM_BASE_URL", "https://private-sentinel.example/v1")
+            .env("VOICE_LLM_ALLOW_EXTERNAL", opt_in)
+            .env("VOICE_LLM_API_KEY", "key-sentinel")
+            .env("VOICE_LLM_MODEL", "model-sentinel")
+            .env("VOICE_LLM_SYSTEM_PROMPT", "prompt-sentinel")
+            .env("VOICE_LLM_CONNECT_TIMEOUT_SECS", timeout)
+            .output()
+            .unwrap();
+        assert!(!output.status.success());
+        let logs = String::from_utf8([output.stdout, output.stderr].concat()).unwrap();
+        assert!(!logs.contains("sentinel"));
+        assert!(logs.contains(expected), "{logs}");
     }
 }

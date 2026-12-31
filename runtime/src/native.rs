@@ -260,14 +260,23 @@ struct Phonemizer {
     output: BufReader<ChildStdout>,
 }
 
+fn phonemizer_command(node: &Path, script: &Path, capy: &Path) -> Command {
+    let mut command = Command::new(node);
+    command
+        .arg(script)
+        .arg("--server")
+        .arg(capy)
+        .env_remove("VOICE_LLM_API_KEY")
+        .env_remove("VOICE_LLM_SYSTEM_PROMPT")
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null());
+    command
+}
+
 impl Phonemizer {
     fn start(node: &Path, script: &Path, capy: &Path) -> Result<Self, String> {
-        let mut child = Command::new(node)
-            .arg(script)
-            .arg("--server")
-            .arg(capy)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
+        let mut child = phonemizer_command(node, script, capy)
             .spawn()
             .map_err(|e| format!("Could not start the Thai text frontend: {e}"))?;
         let input = child.stdin.take().expect("piped child stdin");
@@ -396,5 +405,18 @@ impl Capy {
             ));
         }
         Ok(output.samples)
+    }
+}
+
+#[test]
+fn phonemizer_does_not_inherit_llm_secrets() {
+    let path = Path::new("unused");
+    let command = phonemizer_command(path, path, path);
+    for name in ["VOICE_LLM_API_KEY", "VOICE_LLM_SYSTEM_PROMPT"] {
+        assert!(
+            command
+                .get_envs()
+                .any(|(key, value)| key == name && value.is_none())
+        );
     }
 }

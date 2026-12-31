@@ -94,7 +94,7 @@ export function realtime({ stream, continuous = false, delay, status, update, co
     card = { id: Symbol(), times: {} };
     capture = new AbortController();
     status("Opening microphone…");
-    send("start");
+    ws.send(JSON.stringify({ type: "start", turn, stream: true }));
   }
   function upload(signal, samples, rate) {
     if (signal.aborted || samples.length * 16000 < rate) return;
@@ -145,7 +145,7 @@ export function realtime({ stream, continuous = false, delay, status, update, co
     if (phase === "closed") return;
     try {
       if (data instanceof ArrayBuffer) {
-        if (phase === "speaking") output.append(data, turn);
+        if (phase === "speaking" || phase === "streaming") output.append(data, turn);
         return;
       }
       const msg = JSON.parse(data);
@@ -185,8 +185,15 @@ export function realtime({ stream, continuous = false, delay, status, update, co
           phase = msg.text.trim() ? "reply" : "silent";
           if (phase !== "silent" || !continuous) update(card);
           break;
+        case "reply_delta":
+          if (phase !== "reply" && phase !== "streaming") return;
+          phase = "streaming";
+          card.reply = (card.reply ?? "") + msg.text;
+          update(card);
+          status("Speaking…");
+          break;
         case "reply":
-          if (phase !== "reply") return;
+          if (phase !== "reply" && phase !== "streaming") return;
           phase = "speaking";
           card.reply = msg.text;
           update(card);

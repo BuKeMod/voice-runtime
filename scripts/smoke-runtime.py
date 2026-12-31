@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Exercise the compiled server over localhost using the verified speech fixture."""
 from contextlib import contextmanager
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import threading
 import io
 import json
 import os
@@ -98,8 +100,62 @@ def check_relocated_frontend(parent):
     assert json.loads(result.stdout) == {"ready": True}
 
 
+def check_streaming(env, log_path):
+    """Exercise real STT and Capy. A second, stalled REST call must not block shutdown."""
+    stalled = threading.Event()
+
+    class Fixture(BaseHTTPRequestHandler):
+        def log_message(self, *args):
+            pass
+
+        def do_POST(self):
+            payload = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            assert self.path == "/v1/chat/completions" and payload["stream"]
+            if payload["messages"][-1]["content"] == "stall":
+                stalled.set()
+                self.connection.settimeout(10)
+                assert not self.connection.recv(1)
+                return
+            assert payload["messages"][-1]["content"] == EXPECTED_TH
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.end_headers()
+            for text, reason in [("สวัสดีครับวันนี้อากาศดีมาก!", None), (" ขอบคุณครับ", "stop")]:
+                event = {"choices": [{"index": 0, "delta": {"content": text}, "finish_reason": reason}]}
+                self.wfile.write(f"data: {json.dumps(event)}\n\n".encode())
+            self.wfile.write(b"data: [DONE]\n\n")
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Fixture) as fixture:
+        threading.Thread(target=fixture.serve_forever, daemon=True).start()
+        settings = {**env, "VOICE_LLM_PROVIDER": "openai", "VOICE_LLM_MODEL": "fixture",
+                    "VOICE_LLM_BASE_URL": f"http://127.0.0.1:{fixture.server_port}/v1"}
+        with log_path.open("wb") as log:
+            process = subprocess.Popen([BINARY], env=settings, cwd=ROOT, stdout=log, stderr=log,
+                                       creationflags=subprocess.CREATE_NEW_PROCESS_GROUP if WINDOWS else 0)
+            try:
+                base = address(process, log_path)
+                subprocess.run([env.get("VOICE_NODE", "node"), ROOT / "scripts/smoke-realtime.mjs",
+                                base, WORK / "fixtures/speech.f32", EXPECTED_TH, "stream"], check=True, timeout=60)
+                def stall():
+                    try:
+                        request(base, "/v1/assistant/reply", b'{"transcript":"stall"}', "application/json")
+                    except OSError:
+                        pass
+                threading.Thread(target=stall, daemon=True).start()
+                assert stalled.wait(5)
+                process.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGTERM)
+                assert process.wait(timeout=8) == 0
+                print("Verified real STT, localhost SSE, incremental Capy audio and cancellation on shutdown")
+            finally:
+                if process.poll() is None:
+                    process.kill()
+                    process.wait()
+                fixture.shutdown()
+
+
 def main():
-    env = {**os.environ, "VOICE_BIND": "127.0.0.1:0", "VOICE_ASSETS": str(WORK),
+    env = {**{k: v for k, v in os.environ.items() if not k.startswith("VOICE_LLM_")},
+           "VOICE_BIND": "127.0.0.1:0", "VOICE_ASSETS": str(WORK),
            "VOICE_G2P_SCRIPT": str(ROOT / "scripts/thai-g2p.mjs"), "RUST_LOG": "info"}
     with tempfile.TemporaryDirectory(dir=WORK) as temp:
         check_relocated_frontend(Path(temp))
@@ -162,6 +218,8 @@ def main():
                 if process.poll() is None:
                     process.kill()
                     process.wait()
+
+        check_streaming(env, log_path)
 
 
 if __name__ == "__main__":

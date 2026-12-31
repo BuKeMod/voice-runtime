@@ -1,8 +1,10 @@
 mod assistant;
 mod audio;
+mod chunk;
 mod config;
 mod http;
 mod native;
+mod openai;
 mod realtime;
 mod worker;
 
@@ -10,9 +12,12 @@ use std::{sync::Arc, thread::JoinHandle};
 
 use tokio::sync::Semaphore;
 
-pub use assistant::{LlmProvider, MockLlm, assistant_router};
-pub use config::{Config, Limits};
+pub use assistant::{
+    ConversationPair, LlmProvider, MockLlm, ReplyError, ReplyStream, assistant_router,
+};
+pub use config::{Config, Limits, LlmConfig, OpenAiConfig};
 pub use native::{Capy, TinyAsr};
+pub use openai::OpenAi;
 use worker::Worker;
 
 pub const STT_MODEL: &str = "tinyasr-th-lo";
@@ -74,6 +79,7 @@ struct Transcript {
 }
 
 struct Runtime {
+    llm: Arc<dyn LlmProvider>,
     stt: Worker<SttJob, Transcript>,
     tts: Worker<TtsJob, Vec<f32>>,
     stt_admission: Semaphore,
@@ -86,6 +92,10 @@ struct Runtime {
 pub struct Workers([JoinHandle<()>; 2], tokio::sync::watch::Sender<()>);
 
 impl Workers {
+    pub fn shutdown_handle(&self) -> tokio::sync::watch::Sender<()> {
+        self.1.clone()
+    }
+
     /// Call after the server and any router clones have released their senders.
     pub async fn join(self) -> Result<(), String> {
         let _ = self.1.send(());
@@ -108,6 +118,19 @@ pub async fn start<S, T>(
     limits: Limits,
     stt: impl FnOnce() -> Result<S, String> + Send + 'static,
     tts: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<(axum::Router, Workers), String>
+where
+    S: SttProvider + 'static,
+    T: TtsProvider + 'static,
+{
+    start_with_llm(limits, stt, tts, Arc::new(MockLlm)).await
+}
+
+pub async fn start_with_llm<S, T>(
+    limits: Limits,
+    stt: impl FnOnce() -> Result<S, String> + Send + 'static,
+    tts: impl FnOnce() -> Result<T, String> + Send + 'static,
+    llm: Arc<dyn LlmProvider>,
 ) -> Result<(axum::Router, Workers), String>
 where
     S: SttProvider + 'static,
@@ -164,6 +187,7 @@ where
     let admission = limits.queue_capacity + 1;
     Ok((
         http::router(Arc::new(Runtime {
+            llm,
             stt,
             tts,
             limits,

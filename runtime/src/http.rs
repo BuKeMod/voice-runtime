@@ -197,6 +197,15 @@ async fn speech(
     .map_err(|_| ApiError::timeout())?
 }
 
+pub(crate) fn valid_speech(text: &str) -> bool {
+    let thai = |ch: char| ('\u{0e01}'..='\u{0e5b}').contains(&ch);
+    text.chars().count() <= MAX_TEXT_CHARS
+        && text.chars().any(thai)
+        && text
+            .chars()
+            .all(|ch| thai(ch) || ch.is_ascii_digit() || ch.is_whitespace())
+}
+
 async fn synthesize(runtime: &Runtime, request: Request) -> Result<Response, ApiError> {
     let Json(request) = Json::<SpeechRequest>::from_request(request, &())
         .await
@@ -222,13 +231,7 @@ async fn synthesize(runtime: &Runtime, request: Request) -> Result<Response, Api
         _ => return Err(ApiError::invalid("Use wav or pcm", Some("response_format"))),
     };
     let text = request.input.trim();
-    let thai = |ch: char| ('\u{0e01}'..='\u{0e5b}').contains(&ch);
-    if text.chars().count() > MAX_TEXT_CHARS
-        || !text.chars().any(thai)
-        || !text
-            .chars()
-            .all(|ch| thai(ch) || ch.is_ascii_digit() || ch.is_whitespace())
-    {
+    if !valid_speech(text) {
         return Err(ApiError::invalid(
             "Input must contain Thai text and be at most 500 characters",
             Some("input"),
@@ -239,7 +242,7 @@ async fn synthesize(runtime: &Runtime, request: Request) -> Result<Response, Api
         .submit(crate::TtsJob::File(text.to_owned()))
         .await
         .map_err(ApiError::submit)?;
-    let bytes = audio::encode_speech(samples, format.1).map_err(ApiError::internal)?;
+    let bytes = audio::encode_speech(samples, format.1).map_err(|_| ApiError::internal())?;
     Ok(([(header::CONTENT_TYPE, format.0)], bytes).into_response())
 }
 
@@ -321,8 +324,20 @@ impl ApiError {
             None,
         )
     }
-    pub(crate) fn internal(message: impl std::fmt::Display) -> Self {
-        tracing::error!(detail = %message, "inference failed");
+    pub(crate) fn reply(error: crate::ReplyError) -> Self {
+        match error {
+            crate::ReplyError::Busy => Self::busy(),
+            crate::ReplyError::Timeout => Self::timeout(),
+            crate::ReplyError::Failed => Self::new(
+                StatusCode::BAD_GATEWAY,
+                "reply_failed",
+                "Reply generation failed",
+                None,
+            ),
+        }
+    }
+    fn internal() -> Self {
+        tracing::error!("inference failed");
         Self::new(
             StatusCode::INTERNAL_SERVER_ERROR,
             "inference_failed",
@@ -337,7 +352,7 @@ impl ApiError {
             SubmitError::Provider(ProviderError::InvalidInput(message)) => {
                 Self::invalid(message, Some("input"))
             }
-            SubmitError::Provider(ProviderError::Failed(message)) => Self::internal(message),
+            SubmitError::Provider(ProviderError::Failed(_)) => Self::internal(),
         }
     }
 }

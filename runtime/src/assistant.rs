@@ -8,27 +8,93 @@ use axum::{
     response::{IntoResponse, Response},
     routing::{get, post},
 };
+use futures_util::{
+    StreamExt,
+    stream::{self, BoxStream},
+};
 use serde::{Deserialize, Serialize};
 
 use crate::http::ApiError;
 
-const MAX_TRANSCRIPT_CHARS: usize = 4_000;
+pub(crate) const MAX_TRANSCRIPT_CHARS: usize = 4_000;
+
+#[derive(Debug)]
+pub enum ReplyError {
+    Busy,
+    Timeout,
+    Failed,
+}
+
+pub type ReplyStream<'a> = BoxStream<'a, Result<String, ReplyError>>;
+
+pub struct ConversationPair {
+    pub user: String,
+    pub assistant: String,
+}
 
 pub trait LlmProvider: Send + Sync {
-    fn reply(&self, transcript: &str) -> Result<String, String>;
+    fn chunk_chars(&self) -> usize {
+        80
+    }
+
+    fn total_timeout(&self) -> std::time::Duration {
+        crate::config::DEFAULT_LLM_TOTAL
+    }
+
+    /// Stateless providers can ignore prior completed turns.
+    fn reply_with_history<'a>(
+        &'a self,
+        _history: &'a [ConversationPair],
+        transcript: &'a str,
+    ) -> ReplyStream<'a> {
+        self.reply(transcript)
+    }
+
+    /// Yield ordered fragments, end on success, and cancel when dropped.
+    fn reply<'a>(&'a self, transcript: &'a str) -> ReplyStream<'a>;
+}
+
+impl LlmProvider for Arc<dyn LlmProvider> {
+    fn chunk_chars(&self) -> usize {
+        self.as_ref().chunk_chars()
+    }
+
+    fn reply_with_history<'a>(
+        &'a self,
+        history: &'a [ConversationPair],
+        transcript: &'a str,
+    ) -> ReplyStream<'a> {
+        self.as_ref().reply_with_history(history, transcript)
+    }
+
+    fn total_timeout(&self) -> std::time::Duration {
+        self.as_ref().total_timeout()
+    }
+
+    fn reply<'a>(&'a self, transcript: &'a str) -> ReplyStream<'a> {
+        self.as_ref().reply(transcript)
+    }
 }
 
 pub struct MockLlm;
 
 impl LlmProvider for MockLlm {
-    fn reply(&self, transcript: &str) -> Result<String, String> {
+    fn reply<'a>(&'a self, transcript: &'a str) -> ReplyStream<'a> {
         let response = if transcript.contains("สวัสดี") {
             "สวัสดีครับ"
         } else {
             "ได้รับข้อความแล้วครับ"
         };
-        Ok(response.into())
+        Box::pin(stream::iter([Ok(response.into())]))
     }
+}
+
+pub(crate) async fn collect_reply(mut stream: ReplyStream<'_>) -> Result<String, ReplyError> {
+    let mut text = String::new();
+    while let Some(fragment) = stream.next().await {
+        text.push_str(&fragment?);
+    }
+    Ok(text)
 }
 
 pub fn assistant_router(provider: impl LlmProvider + 'static) -> Router {
@@ -119,6 +185,8 @@ async fn reply(
             Some("transcript"),
         ));
     }
-    let text = provider.reply(transcript).map_err(ApiError::internal)?;
+    let text = collect_reply(provider.reply(transcript))
+        .await
+        .map_err(ApiError::reply)?;
     Ok(([(header::CACHE_CONTROL, "no-store")], Json(Reply { text })))
 }
