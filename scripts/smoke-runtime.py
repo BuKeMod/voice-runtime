@@ -154,7 +154,7 @@ def main():
                 with child_exit(int(frontend_pid.read_text())):
                     process.send_signal(signal.CTRL_BREAK_EVENT if WINDOWS else signal.SIGTERM)
                     assert process.wait(timeout=15) == 0
-                print("Verified assistant UI, localhost health, model list, STT → mock reply → TTS, invalid input, initialization failure, shutdown and Node.js cleanup")
+                print("Verified assistant UI, localhost health, model list, STT, mock reply, streaming audio, TTS, invalid input, initialization failure, shutdown and Node.js cleanup")
             except Exception:
                 print(log_path.read_text(encoding="utf-8", errors="replace"))
                 raise
