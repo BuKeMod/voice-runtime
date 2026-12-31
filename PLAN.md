@@ -128,6 +128,8 @@ Phase 2 is approved after the Phase 1 gate. Serve an embedded, same-origin HTML,
 
 ### 4.5A — Integration readiness
 
+**PASS for integration readiness only.** [Four-platform CI](https://github.com/BuKeMod/voice-runtime/actions/runs/52987163851) passed on `a72db4b`. No merge or real-provider acceptance. English G2P remains deferred and the current Thai speech restrictions stay in effect.
+
 Review the cumulative changes from `d79305d`. Preserve the mock default and keep all provider tests on loopback. Require a passing existing four-target matrix on the candidate before claiming platform readiness. Verify real local STT and Capy with mock and fixture SSE, shutdown during stalled REST generation, bounded session history, ordered playback and failure rollback. See [readiness evidence and launch instructions](HANDOFF.md#phase-45a--integration-readiness).
 
 - The pinned v0.2.5 model accepts phoneme IDs. The current Thai-only text frontend omits upstream English G2P. Preserve explicit rejection of unsupported speech pending separate integration approval. English G2P integration is deferred. Do not infer English quality from PCM generation.

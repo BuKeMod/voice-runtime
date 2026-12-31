@@ -2,14 +2,23 @@
 
 ## Phase 4.5A — Integration readiness
 
-**Local verification passed on macOS ARM64. Hosted matrix pending.** Unmerged changes from `d79305d`. The public repository needs a remote candidate branch for the existing [Voice Runtime Validation workflow](.github/workflows/phase-1.yml). The owner approved publication on `phase-4-5a-validation` only. No real LLM calls or model downloads. Stop before real-provider acceptance or Phase 5.
+**PASS for integration readiness.** [Voice Runtime Validation run 52987163851](https://github.com/BuKeMod/voice-runtime/actions/runs/52987163851) completed successfully on public branch `phase-4-5a-validation` at [a72db4b](https://github.com/BuKeMod/voice-runtime/commit/a72db4bd2b82636e6481d525739aa65b4b033ff5). No retries or code changes were needed. Unmerged against `main` at `d79305d`. No external LLM calls or LLM downloads. Stop for owner approval before real-provider acceptance. Phase 5 remains closed.
+
+| Hosted target | Job result |
+| --- | --- |
+| Linux x64 | [Passed](https://github.com/BuKeMod/voice-runtime/actions/runs/52987163851/job/164060423598) |
+| Linux ARM64 | [Passed](https://github.com/BuKeMod/voice-runtime/actions/runs/52987163851/job/164060423806) |
+| macOS ARM64 | [Passed](https://github.com/BuKeMod/voice-runtime/actions/runs/52987163851/job/164060423865) |
+| Windows x64 | [Passed](https://github.com/BuKeMod/voice-runtime/actions/runs/52987163851/job/164060423641) |
+
+Each job passed 18 Node tests and 30 Rust tests, native validation, mock smoke and real STT with loopback SSE, incremental Capy audio and shutdown cancellation. The standard Rust command skips one gated timing test. Its separate local result follows.
 
 ### Review and evidence
 
 - Reviewed provider configuration, request/response handling, SSE limits, shutdown, socket ownership, playback and history. A stalled loopback REST generation previously held SIGTERM past the 8 s smoke cutoff. The server now signals pending assistant requests and realtime sessions before graceful drain. The same smoke passed after rebuilding. The chunker now preserves the Thai abbreviation mark in `ฯลฯ` for the pinned normalizer.
 - Rust 1.95 release tests with `--locked --offline -- --include-ignored` passed 31 tests including real Capy. Node passed 18 tests. Local native relocation validation and `python3 scripts/smoke-runtime.py` passed. The smoke uses real Thai STT and Capy with both default mock and loopback Chat Completions SSE. It ignores ambient LLM settings. Tests cover isolated sessions, stale acknowledgements, cancellation, bounded queues, provider errors and redaction. The gated synthetic STT fixture measured 0.177 ms to first parsed text and 14.869 ms to first PCM from final transcript receipt in one run. The fixture withheld completion until PCM arrived. These timings exclude real model inference and physical playback.
 - Pinned [Capy source](https://github.com/redeian/capy-nano-tts/tree/4414c7c32663fb6df4f8bdc202207979560b32ef) uses the v0.2.5 INT8_MIN export (`4e7fd0e3…`, full SHA-256 matched `scripts/prepare.py`). Its [NOTICE](https://github.com/redeian/capy-nano-tts/blob/4414c7c32663fb6df4f8bdc202207979560b32ef/NOTICE.md#L28) describes misaki-js 0.2.0 for English spans. The newer v0.3 browser demo is a different model. The pinned native CLI with clean_male and 15 manually supplied IDs including boundaries for `həlˈO wˈɜɹld.` produced 26,700 finite samples, peak 0.339. This proves phoneme acceptance only. Local `scripts/thai-g2p.mjs` returned null IDs for mixed Thai/English. The runtime validates Thai speech before synthesis and packages only the Thai frontend. English quality, pronunciation and code-switching remain unverified. English G2P integration is deferred. No English assets or fallback added.
-- ICU4X 2.1.2 uses only `compiled_data` with dictionary and grapheme segmentation. Four extra locked crates, no system ICU or network lookup. A temporary macOS ARM64 release comparison with the same build settings measured 11,698,096 bytes with segmentation versus 7,811,072 with the dictionary/grapheme fallback removed (about 3.71 MiB difference). This is an estimate, not a package size for other targets. Locked Cargo trees resolved for Linux x64/ARM64, macOS ARM64 and Windows x64. Hosted builds and smoke remain unverified.
+- ICU4X 2.1.2 uses only `compiled_data` with dictionary and grapheme segmentation. Four extra locked crates, no system ICU or network lookup. A temporary macOS ARM64 release comparison with the same build settings measured 11,698,096 bytes with segmentation versus 7,811,072 with the dictionary/grapheme fallback removed (about 3.71 MiB difference). This is an estimate, not a package size for other targets. Locked Cargo trees resolved for Linux x64/ARM64, macOS ARM64 and Windows x64. Hosted builds and smoke passed on all four targets.
 
 ### Launch reference for later owner-approved acceptance
 
