@@ -42,14 +42,14 @@ Phase 2 is approved after the Phase 1 gate. Serve an embedded, same-origin HTML,
 
 ## Phase 3 Realtime Voice
 
-**Approved from `60296a5`. Implement in milestones 3.1–3.4.** Phase 2 stays closed. Keep every REST contract and the default push-to-talk flow unchanged. Add an opt-in, half-duplex browser mode with explicit start per turn and automatic speech endpoint detection. Keep the deterministic mock LLM. Exclude continuous listening, voice interruption during playback, session persistence and external services.
+**Approved from `60296a5`. Milestones 3.1–3.4 implemented. Ready for owner review.** Phase 2 stays closed. Keep every REST contract and the default push-to-talk flow unchanged. Add an opt-in, half-duplex browser mode with explicit start per turn and automatic speech endpoint detection. Keep the deterministic mock LLM. Exclude continuous listening, voice interruption during playback, session persistence and external services.
 
 ### Turn flow
 
 1. Use Axum’s WebSocket feature and the browser’s native WebSocket API at `/v1/realtime`. Keep loopback defaults and reject foreign browser origins before upgrade. One connection owns one in-memory session. Exchange JSON controls and events with turn IDs. Allow one active turn per session and accept binary audio only in the corresponding capture or playback stage.
 2. After start acknowledgement, reuse the AudioWorklet and resampler to send ordered 16 kHz mono PCM16 little-endian blocks (100 ms plus a possible short tail). Preserve readiness checks and buffer from the first frame, including Preparing. Never capture for transmission between turns. Keep devices and playback in the browser.
-3. Feed a fresh tinyasr streaming session on the existing STT worker. Emit revised partial text as replacements. Use the pinned Silero VAD for speech activity. Verify which activity signals the native bridge exposes before choosing the smallest necessary change. Count silence in audio samples, independent of network pauses and partial text.
-4. After speech begins, tolerate brief pauses and finish on sustained silence, explicit finish or the existing 30-second audio cap. Specify and test the silence threshold against paced speech and pause fixtures. Stop input, ignore trailing frames for that turn and flush STT once. No detected speech or an empty final ends the turn without reply or audio. Only a nonempty speech final triggers one mock reply.
+3. Feed a fresh tinyasr streaming session on the existing STT worker. Emit revised partial text as replacements. Use the pinned Silero VAD for speech activity. Count silence in audio samples, independent of network pauses and partial text.
+4. After speech begins, tolerate brief pauses and finish on sustained silence, explicit finish or the existing 30-second audio cap. Use 800 ms of unvoiced frames. Stop input, ignore trailing frames for that turn and flush STT once. No detected speech or an empty final ends the turn without reply or audio. Only a nonempty speech final triggers one mock reply.
 5. Reuse the local Thai frontend and stream Capy output from the TTS worker as ordered 24 kHz mono PCM16 little-endian chunks as produced. Schedule playback incrementally. Keep input locked through playback drain. Distinguish server audio completion from browser playback completion before returning to ready.
 
 ### Lifecycle and limits
@@ -58,7 +58,7 @@ Phase 2 is approved after the Phase 1 gate. Serve an embedded, same-origin HTML,
 - Allow cancellation during capture, inference and playback. Stop capture and scheduled sound, clear buffers and per-turn state, skip queued work and suppress late results. Native calls already running may finish. Acknowledge cancellation before accepting a new turn and isolate stale audio across turn boundaries. Each turn has one terminal outcome.
 - Apply the same cleanup on timeout, device loss, hidden tab, page exit, disconnect and shutdown. Expire idle sessions and reconnect with fresh state. Keep raw audio and transcript text out of diagnostics.
 
-### Acceptance after approval
+### Acceptance checks
 
 - Exercise the real localhost WebSocket with paced Thai speech. Observe a partial before finish, one expected final, one mock reply and ordered non-silent audio. Prove first-chunk delivery before synthesis completes on a multi-chunk reply. Record first partial, endpoint delay, finalization, first audio and maximum queue lag separately.
 - Test digital silence, short utterances, brief and sustained pauses, manual finish racing automatic finish, the duration cap and repeated turns. Cover malformed frames, invalid state, origin rejection, saturation, slow peers, cancellation at each stage, disconnect and shutdown. Verify bounded resources, no stale output and successful recovery.
@@ -72,4 +72,4 @@ Phase 2 is approved after the Phase 1 gate. Serve an embedded, same-origin HTML,
 - **Limits.** Four sockets, 3,204 bytes per inbound message, 1 KiB JSON, 1,600 samples per block except one final short block. Buffer at most 10 pending input blocks, 8 pending synthesis chunks, 32 KiB browser upload backlog and 5 s scheduled playback. Keep existing provider queue (4 waiting by default). Idle 60 s, input gap 5 s, capture wall limit 45 s, socket write 2 s, playback acknowledgement 10 s. Use configured request deadline (default 30 s) per STT job and whole synthesis. Reject overload, never retry audio.
 - **3.2 Recognition (complete).** Pinned tinyasr streams commit, replacement and partial words. Its C API lacks raw Silero activity. Expose last voiced 40 ms frame in the runtime build only. Endpoint after 800 ms consecutive unvoiced audio following speech.
 - **3.3 Output (complete).** Use the verified Capy callback per native step and opt-in browser playback. Cancel locally immediately and discard late output.
-- **3.4 Validation (in progress).** Run integration, regression and native matrix checks. Track physical trials separately.
+- **3.4 Validation (automated checks passed).** All four [native targets](https://github.com/BuKeMod/voice-runtime/actions/runs/52958734976) passed. Synthetic browser trials passed. Physical microphone, permission prompts, autoplay and audible continuity remain unverified. See [results](HANDOFF.md#phase-3-realtime-voice). Stop for review.

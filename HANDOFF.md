@@ -2,8 +2,16 @@
 
 ## Phase 3 Realtime Voice
 
-3.1 complete on macOS ARM64. The two focused Rust tests cover protocol bounds, origin handling, stale frames, invalid states, overload and cancellation. Use the installed Rust 1.95.0 toolchain (default 1.93.1 is too old). 3.2 complete. The 800 ms boundary test passed. Paced localhost speech produced nine revisions, automatic endpoint, expected Thai final and one reply. 3.3 complete. Capy delivered two ordered chunks and closed cleanly after playback acknowledgement. Browser packet and playback tests passed. 3.4 in progress. The local regression and real-model smoke checks passed. The native matrix and physical trials remain to verify. See [contract](PLAN.md#realtime-contract-and-milestones).
+**Ready for review on `phase-3-validation`.** Implementation and automated validation are complete. No merge. [Protocol and defaults](PLAN.md#realtime-contract-and-milestones)
 
+- **3.1** The bounded WebSocket path shares the REST workers. Tests cover origin and admission checks, malformed input, cancellation, expiry, turn isolation and shutdown.
+- **3.2** A runtime-only copy of pinned tinyasr exposes Silero frame timing. The paced Thai fixture produced partial revisions and the expected final. A 300 ms pause allowed speech to resume. Sustained silence ended the turn.
+- **3.3** The mock reply yielded two Capy chunks. A gated provider test proved delivery before synthesis completed. Withholding playback acknowledgement produced a timeout and successful reuse of the session.
+- **3.4** [CI on `15e8279`](https://github.com/BuKeMod/voice-runtime/actions/runs/52958734976) passed Linux x86-64, Linux ARM64, macOS ARM64 and Windows x86-64 with 14 Rust tests, 11 Node tests, native fixtures and the localhost REST and streaming smoke checks. The earlier Windows run failed printing a Unicode arrow after its checks. The success message now uses ASCII.
+
+One local macOS ARM64 run with concurrent REST transcription measured 413 ms to first partial, 122 ms maximum pending audio wait, 652 ms from fixture end to endpoint, 575 ms from endpoint to final and 6,188 ms from turn start to first PCM. These are single-run measurements, excluding speaker latency.
+
+Headless Edge returned silence with the file-backed virtual microphone. A synthetic Web Audio stream verified the expected Thai final, short manual finish, playback lock and drain, cancellation, simulated permission denial, hidden-page cleanup and concurrent keyboard push-to-talk. Output was muted. Physical capture, permission prompts, autoplay and audible continuity still need the [device check](README.md#realtime-voice). Carry forward the Phase 2 limitations below. Stop for owner review.
 
 The Phase 1 HTTP runtime lives in `runtime/`. The original command-line prototypes remain available for fixture checks. The Go and Rust hosts call the same in-process C bridge, which uses tinyasr's static library for STT and the CPU build of ONNX Runtime for Capy. Both hosts accept the same files and produce the same formats. See [BENCHMARK.md](BENCHMARK.md) for the decision and [PLAN.md](PLAN.md) for the approval gate.
 
