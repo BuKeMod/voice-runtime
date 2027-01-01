@@ -137,6 +137,8 @@ Review the cumulative changes from `d79305d`. Preserve the mock default and keep
 
 ### 4.5A.1 — English and mixed-language speech
 
+**Automated verification passed. Physical listening pending.** [All four targets](https://github.com/BuKeMod/voice-runtime/actions/runs/52992668435) passed on `9fe9637`. Owner approval is required before closing this milestone.
+
 Keep Capy v0.2.5, clean_male and the existing offline Node process. Use the pinned misaki-js 0.2.0 US frontend for English phrases and the existing Thai frontend for Thai. Join phonemes in source order before vocabulary lookup with one pair of boundary IDs. Preserve Thai-only pronunciation, Thai STT, the mock default, the 500-character speech and 512-ID bounds, incremental playback, cancellation and history rollback.
 
 - Verify digest-pinned US assets and license notices after relocation. Require non-silent 24 kHz mono WAVs for Thai, English and mixed text, plus ordered incremental delivery with English and mixed chunks on the four existing targets.
